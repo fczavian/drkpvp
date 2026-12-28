@@ -4,6 +4,15 @@ _DEFAULT_:
   customtabname: "&f%player%"
   tabsuffix: " &8· &7%ping%ms"
   tagsuffix: "%luckperms-suffix%"
+default:
+  tabprefix: "&7Naya Banda &8· &f"
+  tagprefix: "&7Naya Banda &f"
+jigar:
+  tabprefix: "&aJigar &8· &f"
+  tagprefix: "&aJigar &f"
+ustaad:
+  tabprefix: "&bUstaad &8· &f"
+  tagprefix: "&bUstaad &f"
 baadshah:
   tabprefix: "%animation:DarkCrown%"
   tagprefix: "%animation:DarkCrown%"

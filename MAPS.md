@@ -1,6 +1,6 @@
-# World files in 0.5.0
+# World files in 0.6.0
 
-[server](server) contains seven Minecraft Java 1.21.11 Anvil worlds. Lobby is the default spawn. Editor holds private kit sessions. Duels hosts every ranked, unranked and direct duel. Party hosts party fights. ClanWars hosts wars. FFA and PrivateFFA separate public and private fights.
+[server](server) contains seven Minecraft Java 1.21.11 Anvil worlds. Lobby is the default spawn. Editor holds private kit sessions. Duels hosts every queued and direct duel. Party hosts party fights. ClanWars hosts wars. FFA and PrivateFFA separate public and private fights.
 
 Duels, Party and ClanWars each hold 170 arenas. FFA and PrivateFFA each hold 18. The 190 .bin files are terrain templates. For each mode, sort the corresponding template filenames alphabetically with case preserved. Starting at index n = 0, centers are X = 256 + 1024 × (n % 128), Z = 256 + 1024 × floor(n / 128). Lobby uses (0, 0). A new round or duplicate selection gets fresh coordinates in the same world. Server restarts rebuild the arena grid. Repeated layouts use Terrain.java, so keep generator changes in sync with offline edits.
 

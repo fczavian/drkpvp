@@ -1,42 +1,43 @@
-[17:49:29 INFO]: [bootstrap] Running Java 25 (OpenJDK 64-Bit Server VM 25.0.5.1+2-LTS; Eclipse Adoptium Temurin-25.0.5.1+2) on Linux 6.18.64 (amd64)
-[17:49:31 INFO]: [PluginRemapper] Remapping plugin 'plugins/DarkCore.jar'...
-[17:49:35 INFO]: [PluginRemapper] Done remapping plugin 'plugins/DarkCore.jar' in 4367ms.
-- CombatCore (1.0.0), DarkCore (0.5.0), FastAsyncWorldEdit (2.16.3+44adc13), GrimAC (2.3.74), LuckPerms (5.5.95), PlaceholderAPI (2.12.3), TAB (6.3.0), ViaVersion (5.13.2), WorldGuard (7.0.17+2370-e42d8bc)
-[17:49:54 ERROR]: Failed to request yggdrasil public key
-[17:50:09 ERROR]: [PlaceholderAPI] Failed to download anti malware hash check list from https://check.placeholderapi.com
-[17:50:12 INFO]: [TAB] Loading server plugin TAB v6.3.0
-[17:50:12 INFO]: [DarkCore] Loading server plugin DarkCore v0.5.0
-[17:50:23 ERROR]: [com.fastasyncworldedit.core.util.UpdateNotification] Failed to check for latest release
-[17:50:31 INFO]: [TAB] Enabling TAB v6.3.0
-[17:50:31 INFO]: [TAB] Found NMS implementation: me.neznamy.tab.platforms.bukkit.paper_1_21_11.NMSImplementationProvider
-[17:50:32 INFO]: [TAB] Enabled in 954ms
-[17:50:32 INFO]: [DarkCore] Enabling DarkCore v0.5.0
-[17:50:34 INFO]: [DarkCore] Restored six arena worlds from DarkCore.jar
-[17:50:35 INFO]: [DarkCore] Mode worlds [Lobby, Party, Editor, FFA, PrivateFFA, Duels, ClanWars]
-[17:50:37 INFO]: [DarkCore] Moon Court ready with 16 native lobby hosts
-[17:50:37 INFO]: [DarkCore] Ready with 190 verified snapshots
-[17:50:39 INFO]: Done (71.644s)! For help, type "help"
-[17:50:39 ERROR]: [PaperVersionFetcher] Error while parsing version list
-[17:50:39 ERROR]: [PaperVersionFetcher] Error while parsing version
-[17:50:39 ERROR]: *** Error obtaining version information! Cannot fetch version info ***
-[17:50:39 ERROR]: [GrimAC] Failed to check latest GrimAC version.: javax.net.ssl.SSLHandshakeException: (certificate_unknown) PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target
-[17:50:44 INFO]: [DarkCore] Prepared Sword-0-false async in 348ms
-[17:50:47 INFO]: [DarkCore] Prepared Editor-0-false async in 306ms
-[17:50:53 INFO]: ℹ Server Plugins (11):
-[17:50:53 INFO]:  - CombatCore, DarkCore, FastAsyncWorldEdit, GrimAC, LuckPerms, PlaceholderAPI, TAB, ViaVersion, WorldGuard
-[17:50:53 INFO]: [DarkCore] TOTP vector PASS
-[17:50:53 INFO]: [DarkCore] KIT MIGRATION AND CAPTURE PASS
-[17:50:53 INFO]: [LP] Showing group entries:    (page 1 of 1 - 8 entries)
-[17:50:53 INFO]: [DarkCore] MOON COURT PASS 16 live mannequins, 19 displays and clear pedestals
-[17:50:53 INFO]: [DarkCore] LOBBY FLOOR AND OFFLINE PODIUM PASS
-[17:50:54 INFO]: [DarkCore] SEVEN WORLDS AND SAME-WORLD UHC ISOLATION PASS
-[17:50:54 INFO]: [DarkCore] SPAWN CHECK PASS • 170 variants and team sizes 2 through 24
-[17:50:54 INFO]: [DarkCore] DARKCHECK PASS • 17 kits, 190 snapshots, 16 NPCs, CombatCore, floor, walls, ceiling, isolated UHC reset
-[17:50:54 INFO]: [DarkCore] Prepared Crystal-2-false async in 1058ms
-[17:50:54 INFO]: [DarkCore] ASYNC CHECK PASS
-[17:51:16 INFO]: [DarkCore] SAMPLE p95 4.32832 ms over 101 ticks, players 0
-[17:51:25 INFO]: TPS from last 1m, 5m, 15m: 19.5, 19.5, 19.5
-[17:51:25 INFO]: [DarkCore] Disabling DarkCore v0.5.0
-[17:51:25 INFO]: [TAB] Disabling TAB v6.3.0
-[17:51:25 INFO]: [TAB] Disabled in 1ms
-[17:51:31 INFO]: All RegionFile I/O tasks to complete
+[18:21:30 INFO]: [bootstrap] Running Java 25 (OpenJDK 64-Bit Server VM 25.0.5.1+2-LTS; Eclipse Adoptium Temurin-25.0.5.1+2) on Linux 6.18.64 (amd64)
+[18:21:33 INFO]: [PluginRemapper] Remapping plugin 'plugins/DarkCore.jar'...
+[18:21:38 INFO]: [PluginRemapper] Done remapping plugin 'plugins/DarkCore.jar' in 4436ms.
+- CombatCore (1.0.0), DarkCore (0.6.0), FastAsyncWorldEdit (2.16.3+44adc13), GrimAC (2.3.74), LuckPerms (5.5.95), PlaceholderAPI (2.12.3), TAB (6.3.0), ViaVersion (5.13.2), WorldGuard (7.0.17+2370-e42d8bc)
+[18:22:12 ERROR]: Failed to request yggdrasil public key
+[18:22:22 ERROR]: [PlaceholderAPI] Failed to download anti malware hash check list from https://check.placeholderapi.com
+[18:22:26 INFO]: [TAB] Loading server plugin TAB v6.3.0
+[18:22:26 INFO]: [DarkCore] Loading server plugin DarkCore v0.6.0
+[18:22:38 ERROR]: [com.fastasyncworldedit.core.util.UpdateNotification] Failed to check for latest release
+[18:22:43 INFO]: [TAB] Enabling TAB v6.3.0
+[18:22:44 INFO]: [TAB] Found NMS implementation: me.neznamy.tab.platforms.bukkit.paper_1_21_11.NMSImplementationProvider
+[18:22:45 INFO]: [TAB] Enabled in 1013ms
+[18:22:45 INFO]: [DarkCore] Enabling DarkCore v0.6.0
+[18:22:46 INFO]: [DarkCore] Restored six arena worlds from DarkCore.jar
+[18:22:47 INFO]: [DarkCore] Mode worlds [Lobby, PrivateFFA, FFA, Editor, Party, ClanWars, Duels]
+[18:22:50 INFO]: [DarkCore] Moon Court ready with 16 native lobby hosts
+[18:22:50 INFO]: [DarkCore] Ready with 190 verified snapshots
+[18:22:53 INFO]: Done (85.261s)! For help, type "help"
+[18:22:53 ERROR]: [PaperVersionFetcher] Error while parsing version list
+[18:22:53 ERROR]: [GrimAC] Failed to check latest GrimAC version.: javax.net.ssl.SSLHandshakeException: (certificate_unknown) PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target
+[18:22:53 ERROR]: [PaperVersionFetcher] Error while parsing version
+[18:22:53 ERROR]: *** Error obtaining version information! Cannot fetch version info ***
+[18:22:59 INFO]: [DarkCore] Prepared Sword-0-false async in 398ms
+[18:23:01 INFO]: [DarkCore] Prepared Editor-0-false async in 650ms
+[18:23:08 INFO]: ℹ Server Plugins (11):
+[18:23:08 INFO]:  - CombatCore, DarkCore, FastAsyncWorldEdit, GrimAC, LuckPerms, PlaceholderAPI, TAB, ViaVersion, WorldGuard
+[18:23:08 INFO]: [DarkCore] TOTP vector PASS
+[18:23:08 INFO]: [LP] Showing group entries:    (page 1 of 1 - 8 entries)
+[18:23:09 INFO]: [DarkCore] QUEUE UI PASS • 17 unique icons and slots, four rank colors and perk sets
+[18:23:09 INFO]: [DarkCore] KIT MIGRATION AND CAPTURE PASS
+[18:23:09 INFO]: [DarkCore] MOON COURT PASS 16 live mannequins, 19 displays and clear pedestals
+[18:23:09 INFO]: [DarkCore] LOBBY FLOOR AND OFFLINE PODIUM PASS
+[18:23:10 INFO]: [DarkCore] SEVEN WORLDS AND SAME-WORLD UHC ISOLATION PASS
+[18:23:10 INFO]: [DarkCore] SPAWN CHECK PASS • 170 variants and team sizes 2 through 24
+[18:23:10 INFO]: [DarkCore] DARKCHECK PASS • 17 kits, 190 snapshots, 16 NPCs, CombatCore, floor, walls, ceiling, isolated UHC reset
+[18:23:10 INFO]: [DarkCore] Prepared Crystal-2-false async in 1383ms
+[18:23:10 INFO]: [DarkCore] ASYNC CHECK PASS
+[18:23:32 INFO]: [DarkCore] SAMPLE p95 3.140267 ms over 101 ticks, players 0
+> > [18:23:39 INFO]: TPS from last 1m, 5m, 15m: 19.0, 19.0, 19.0
+[18:23:40 INFO]: [DarkCore] Disabling DarkCore v0.6.0
+[18:23:40 INFO]: [TAB] Disabling TAB v6.3.0
+[18:23:40 INFO]: [TAB] Disabled in 2ms
+[18:23:43 INFO]: All RegionFile I/O tasks to complete
