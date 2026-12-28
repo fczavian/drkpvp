@@ -123,6 +123,17 @@ class Terrain extends ChunkGenerator {
           data.setBlock(i, h + b, j, Material.SEA_LANTERN);
           data.setBlock(i, h + b + 1, j, Material.PURPLE_STAINED_GLASS);
         }
+        if (!editor && !lobby && d >= r - 6 && d < r - 1) {
+          int u = (Math.min(Math.abs(x), Math.abs(z)) + design * 2) % 12;
+          int peak = 5 + design % 5 + (int) (3 * Math.sin((u + design) * Math.PI / 6));
+          if (d == r - 3 && u < 3) {
+            data.setRegion(i, h + 1, j, i + 1, h + peak + 2, j + 1, accents[design % 10]);
+            data.setBlock(i, h + peak + 2, j, Material.SEA_LANTERN);
+          }
+          if (d == r - 3 && design % 3 == 0)
+            data.setRegion(i, h + 10, j, i + 1, h + 12, j + 1, accents[design % 10]);
+          if (d == r - 5 && u == 1) data.setBlock(i, h, j, Material.OCHRE_FROGLIGHT);
+        }
       }
   }
 

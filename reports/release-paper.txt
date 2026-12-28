@@ -1,5 +1,5 @@
-[08:31:40 ERROR]: Failed to request yggdrasil public key
-[08:32:34 INFO]: [DarkCore] DARKCHECK PASS • 17 kits, 190 snapshots, 16 NPCs, CombatCore, floor, walls, ceiling, isolated UHC reset
-[08:32:34 INFO]: [DarkCore] ASYNC CHECK PASS
-[08:32:56 INFO]: [DarkCore] SAMPLE p95 0.996155 ms over 101 ticks, players 0
-[08:33:05 INFO]: TPS from last 1m, 5m, 15m: 19.6, 19.6, 19.6
+[16:15:22 ERROR]: Failed to request yggdrasil public key
+[16:16:35 INFO]: [DarkCore] DARKCHECK PASS • 17 kits, 190 snapshots, 16 NPCs, CombatCore, floor, walls, ceiling, isolated UHC reset
+[16:16:35 INFO]: [DarkCore] ASYNC CHECK PASS
+[16:16:57 INFO]: [DarkCore] SAMPLE p95 3.791917 ms over 100 ticks, players 0
+[16:17:06 INFO]: TPS from last 1m, 5m, 15m: 19.1, 19.1, 19.1

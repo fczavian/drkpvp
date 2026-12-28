@@ -1,33 +1,26 @@
-[08:35:02 INFO]: [PluginRemapper] Remapping plugin 'plugins/DarkCore.jar'...
-[08:35:02 INFO]: [PluginRemapper] Done remapping plugin 'plugins/DarkCore.jar' in 509ms.
-- CombatCore (1.0.0), DarkCore (0.2.0), FastAsyncWorldEdit (2.16.3+44adc13), GrimAC (2.3.74), LuckPerms (5.5.95), PlaceholderAPI (2.12.3), TAB (6.3.0), ViaVersion (5.13.2), WorldGuard (7.0.17+2370-e42d8bc)
-[08:35:20 ERROR]: Failed to request yggdrasil public key
-[08:35:24 INFO]: [DarkCore] Loading server plugin DarkCore v0.2.0
-[08:35:35 ERROR]: [FancyAnalytics] Failed to create event (status 200):
-[08:35:36 INFO]: [DarkCore] Enabling DarkCore v0.2.0
-[08:35:37 INFO]: [DarkCore] Lobby-0-false ready in 241ms
-[08:35:37 INFO]: [DarkCore] Ready with 190 verified snapshots
-[08:35:38 INFO]: Done (49.864s)! For help, type "help"
-[08:35:44 INFO]: [DarkCore] Sword-0-false ready in 86ms
-[08:35:45 INFO]: [DarkCore] Prepared Sword-0-false async in 402ms
-[08:35:47 INFO]: [DarkCore] Editor-0-false ready in 54ms
-[08:35:47 INFO]: [DarkCore] Prepared Editor-0-false async in 202ms
-[08:35:52 INFO]: ℹ Server Plugins (11):
-[08:35:52 INFO]:  - CombatCore, DarkCore, FastAsyncWorldEdit, GrimAC, LuckPerms, PlaceholderAPI, TAB, ViaVersion, WorldGuard
-[08:35:52 INFO]: [DarkCore] TOTP vector PASS
-[08:35:52 INFO]: [DarkCore] KIT MIGRATION AND CAPTURE PASS
-[08:35:52 INFO]: [DarkCore] ANVIL LOBBY DECORATION PASS
-[08:35:52 INFO]: [LP] Showing group entries:    (page 1 of 1 - 8 entries)
-[08:35:52 INFO]: [DarkCore] UHC-0-false ready in 77ms
-[08:35:52 INFO]: [DarkCore] UHC-0-false ready in 45ms
-[08:35:52 INFO]: [DarkCore] SPAWN CHECK PASS • 170 variants and team sizes 2 through 24
-[08:35:52 INFO]: [DarkCore] DARKCHECK PASS • 17 kits, 190 snapshots, 16 NPCs, CombatCore, floor, walls, ceiling, isolated UHC reset
-[08:35:52 INFO]: [DarkCore] Crystal-2-false ready in 82ms
-[08:35:53 INFO]: [DarkCore] Prepared Crystal-2-false async in 235ms
-[08:35:53 INFO]: [DarkCore] ASYNC CHECK PASS
-[08:35:55 INFO]: [DarkCore] Crystal-2-false ready in 44ms
-[08:35:55 INFO]: [DarkCore] Prepared Crystal-2-false async in 251ms
-[08:36:15 INFO]: [DarkCore] SAMPLE p95 0.783742 ms over 101 ticks, players 0
-[08:36:24 INFO]: TPS from last 1m, 5m, 15m: 19.7, 19.7, 19.7
-[08:36:24 INFO]: [DarkCore] Disabling DarkCore v0.2.0
-[08:36:25 INFO]: All RegionFile I/O tasks to complete
+[16:14:58 INFO]: [PluginRemapper] Remapping plugin 'plugins/DarkCore.jar'...
+[16:15:01 INFO]: [PluginRemapper] Done remapping plugin 'plugins/DarkCore.jar' in 3040ms.
+- CombatCore (1.0.0), DarkCore (0.3.0), FastAsyncWorldEdit (2.16.3+44adc13), GrimAC (2.3.74), LuckPerms (5.5.95), PlaceholderAPI (2.12.3), TAB (6.3.0), ViaVersion (5.13.2), WorldGuard (7.0.17+2370-e42d8bc)
+[16:15:22 ERROR]: Failed to request yggdrasil public key
+[16:15:49 INFO]: [DarkCore] Loading server plugin DarkCore v0.3.0
+[16:16:12 INFO]: [DarkCore] Enabling DarkCore v0.3.0
+[16:16:14 INFO]: [DarkCore] Mode worlds [Lobby, ClanWars, Party, Editor, FFA, PrivateFFA, Duels]
+[16:16:14 INFO]: [DarkCore] Ready with 190 verified snapshots
+[16:16:21 INFO]: Done (89.473s)! For help, type "help"
+[16:16:28 INFO]: [DarkCore] Prepared Sword-0-false async in 803ms
+[16:16:30 INFO]: [DarkCore] Prepared Editor-0-false async in 600ms
+[16:16:34 INFO]: ℹ Server Plugins (11):
+[16:16:34 INFO]:  - CombatCore, DarkCore, FastAsyncWorldEdit, GrimAC, LuckPerms, PlaceholderAPI, TAB, ViaVersion, WorldGuard
+[16:16:34 INFO]: [DarkCore] TOTP vector PASS
+[16:16:34 INFO]: [LP] Showing group entries:    (page 1 of 1 - 8 entries)
+[16:16:34 INFO]: [DarkCore] KIT MIGRATION AND CAPTURE PASS
+[16:16:34 INFO]: [DarkCore] ANVIL LOBBY DECORATION PASS
+[16:16:35 INFO]: [DarkCore] SEVEN WORLDS AND SAME-WORLD UHC ISOLATION PASS
+[16:16:35 INFO]: [DarkCore] SPAWN CHECK PASS • 170 variants and team sizes 2 through 24
+[16:16:35 INFO]: [DarkCore] DARKCHECK PASS • 17 kits, 190 snapshots, 16 NPCs, CombatCore, floor, walls, ceiling, isolated UHC reset
+[16:16:35 INFO]: [DarkCore] Prepared Crystal-2-false async in 979ms
+[16:16:35 INFO]: [DarkCore] ASYNC CHECK PASS
+[16:16:57 INFO]: [DarkCore] SAMPLE p95 3.791917 ms over 100 ticks, players 0
+[16:17:06 INFO]: TPS from last 1m, 5m, 15m: 19.1, 19.1, 19.1
+[16:17:06 INFO]: [DarkCore] Disabling DarkCore v0.3.0
+[16:17:08 INFO]: All RegionFile I/O tasks to complete

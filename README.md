@@ -1,6 +1,6 @@
-# Dark PvP • 0.2.0 private test release
+# Dark PvP • 0.3.0 private test release
 
-[Full private distribution](https://github.com/fczavian/drkpvp/releases/tag/v0.2.0-test) · [World files](server/worlds) · [Map index](MAPS.md) · [Results](PROGRESS.md)
+[Full private distribution](https://github.com/fczavian/drkpvp/releases/tag/v0.3.0-test) · [World files](server/worlds) · [Map index](MAPS.md) · [Results](PROGRESS.md)
 
 Use the release ZIP or test-bundle branch for installation. The main branch includes source, configuration and world masters. The distribution also contains runtime binaries and the prepared LuckPerms groups.
 
@@ -21,7 +21,7 @@ For the owner only. CombatCore is private. Do not publish the bundle, database, 
 3. In a second terminal at the same root, run `bash proxy/start.sh`. Check that VeloAuth reports “Ready - player connections allowed” and the Paper console shows 11 enabled plugins, including DarkCore and CombatCore. If either check fails, stop both. The Velocity “Done” message alone does not establish authentication readiness.
 4. For a local test run `python3 status.py 25565 25567`. Only the Velocity address 127.0.0.1 port 25565 is a game endpoint. Use a trusted private tunnel for remote testing. Both listeners remain private. Paper on port 25567 requires modern forwarding and a whitelist. An open status response is expected on loopback. Offline-mode settings here depend on VeloAuth and modern forwarding. Never disable those protections.
 5. Use a verified premium test identity first. Add it with `whitelist add <player>` on the Paper console. Verify the forwarded UUID before granting permissions. A new offline identity might require a manually reviewed whitelist entry by offline UUID while stopped. Never assign staff by display name. Follow the offline staff enrollment instructions before granting any role. Record authentication provider and UUID test results. See RANK_PERMISSIONS.md.
-6. Run `darkcheck` in the Paper console only on an empty test instance. The check creates temporary worlds and intentionally mutates a disposable UHC copy. Check for DARKCHECK PASS and ASYNC CHECK PASS. Use `shutdown` on the proxy and `stop` in Paper. Wait for both to finish before backup.
+6. Run `darkcheck` in the Paper console only on an empty test instance. The check mutates one UHC slot and compares another in Duels. Check for DARKCHECK PASS and ASYNC CHECK PASS. Use `shutdown` on the proxy and `stop` in Paper. Wait for both to finish before backup.
 
 ## Build
 
@@ -33,17 +33,17 @@ Gradle 8.14.3 and a Java 21 JDK build DarkCore. Run Paper once first to populate
 - /dadmin controls maintenance, kit rules, arena availability and inspection, FFA resets, webhook testing and war arrangement or cancellation. /dadmin war takes two online clan leaders. For console maintenance use `maintenance on` or `maintenance off`. Use /history, /freeze, /vanish and the temporary moderation commands only within assigned roles. Store and webhook URLs ship empty. Set them in server/plugins/DarkCore/config.yml privately. Keep the store off pending a commercial usage review.
 - Edit server/plugins/DarkCore/kits.yml offline. Inventory tokens use Minecraft material names, : for stack size, * for repeated slots, @ for offhand. The potion names heal, speed, strength and resist are defined in Kits.java. Keep the 17 kit keys and order unchanged. Recheck saved layouts after any change. Use config.yml for rules and intervals. Generated snapshots are indexed in SQLite. The generator checks them against its current definition and fails on changed bytes. Back up before updating.
 - Run `python3 backup.py` with both services stopped. Keep the resulting private archive encrypted on separate storage. Restore into a new directory over a clean copy of the same release with both servers stopped. Restore the matching database, configs, maps and secrets as a unit. Verify SQLite and test a local startup before switching. Keep previous releases available. Script excludes regenerable runtime caches.
-- Review logs after every restart. Old dark_UUID world directories from interrupted runs are never reused. Inspect disk use and archive obsolete instances while stopped. The private proxy is a separate process. A plugin failure must block public traffic at the host layer.
+- Review logs after every restart. Start via server/start.sh with Linux flock available. Keep server/worlds immutable. The runtime server/dark-live arena folders are disposable. Monitor disk use until restart. The private proxy is a separate process. A plugin failure must block public traffic at the host layer.
 
 ## Identity changes
 
 A premium rename keeps the authenticated Mojang UUID. A new offline name creates a separate identity. Verify ownership and UUIDs independently and stop both services before using `python3 transfer.py OLD_UUID NEW_UUID`. This preview prints a confirmation phrase for the selected pair. Require staff review, back up all stores and only then repeat with the quoted confirmation argument. Existing destinations are rejected. The tool copies a safety backup and rewrites DarkCore references, including penalties and immutable code ownership, in one transaction with an audit record. It does not change passwords, proxy data, LuckPerms membership or CombatCore. Coordinate those separately with their supported administration tools. Do not grant access to a new identity until all stores agree.
 
 
-## Changes for 0.2.0
+## Changes for 0.3.0
 
 - Run python3 check_worlds.py, python3 security_checks.py and python3 verify.py at the extracted bundle root. security_checks.py uses temporary copies. Keep the original ZIP as a clean baseline.
-- Updating from 0.1.0 requires a separate directory and an offline backup. Restore the existing identity stores, permissions, player data and DarkCore database there. Keep secrets and database contents private. Compare custom kits and rules before switching. Do not replace a live LuckPerms store with the test fixture.
+- Updating from earlier releases requires a separate directory and an offline backup. Restore the existing identity stores, permissions, player data and DarkCore database there. Keep secrets and database contents private. Compare custom kits and rules before switching. Do not replace a live LuckPerms store with the test fixture.
 - In /dadmin select Capture official kit, select the kit and a layout slot, arrange the items in the private creative editor, right click green and confirm. /spawn cancels. An official capture is a database override. Layouts store placement only. Retest all kits and old codes after replacements.
 - /clan offers separate tags and a fighter/reserve roster. Leaders are always on their side. The smaller available lineup determines equal team size. /dadmin → Staff tools accepts two names to rename a clan. The 10-minute rematch block persists across reboots.
 - Use /stats → Cosmetics for kill particles, trails and death messages. Hall displays show the top three for each Elo kit and clan rankings. Empty podiums show Open until players earn scores.

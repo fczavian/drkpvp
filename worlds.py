@@ -1,3 +1,4 @@
+from layout import layout
 """Export immutable Anvil masters from DarkCore snapshots. Requires nbtlib and numpy."""
 from pathlib import Path
 from nbtlib import Compound as C, String as S, Int, Long, LongArray, Byte, List, File, IntArray, load
@@ -20,7 +21,8 @@ def chunk(cx,cz,arr):
     stream=io.BytesIO();f.write(stream);body=zlib.compress(stream.getvalue(),2)
     raw=struct.pack('>IB',len(body)+1,2)+body
     return raw+b'\0'*(-len(raw)%4096)
-def build(p):
+def build(item):
+    mode,p,dx,dz=item
     kit,id,flag=p.stem.split('-');id=int(id)
     cols=np.frombuffer(p.read_bytes(),dtype=np.int8).reshape(-1,2)
     size=math.isqrt(len(cols));r=size//2;cols=cols.reshape(size,size,2)
@@ -56,13 +58,14 @@ def build(p):
                 if d==r-3 and u<3:a[h+1:h+peak+2]=15+id%10;a[h+peak+2]=13
                 if d==r-3 and id%3==0:a[h+10:h+12]=15+id%10
                 if d==r-5 and u==1:a[h]=30
-    folder=out/p.stem;(folder/'region').mkdir(exist_ok=True,parents=True)
-    f=load('world-base.dat');data=f['Data'];data['LevelName']=S(p.stem)
-    data['spawn']['pos']=IntArray([0,int(cols[r,r,0])+1,0]);f.save(folder/'level.dat',gzipped=True)
+    folder=out/mode;(folder/'region').mkdir(exist_ok=True,parents=True)
+    if dx<=16 and dz<=16:
+        f=load('world-base.dat');data=f['Data'];data['LevelName']=S(mode)
+        data['spawn']['pos']=IntArray([16*dx,int(cols[r,r,0])+1,16*dz]);f.save(folder/'level.dat',gzipped=True)
     files={}
     for i in range(high-low+1):
         for j in range(high-low+1):
-            x,z=i+low,j+low
+            x,z=i+low+dx,j+low+dz
             reg=files.setdefault((x//32,z//32),bytearray(8192))
             raw=chunk(x,z,arr[:,j*16:j*16+16,i*16:i*16+16])
             struct.pack_into('>I',reg,4*(x%32+32*(z%32)),(len(reg)//4096<<8)+len(raw)//4096)
@@ -71,4 +74,4 @@ def build(p):
     return (high-low+1)**2
 if __name__=='__main__':
     with concurrent.futures.ProcessPoolExecutor(3) as pool:
-        print('Exported chunks',sum(pool.map(build,sorted((base/'plugins/DarkCore/templates').glob('*.bin')))))
+        print('Exported chunks',sum(pool.map(build,layout((base/'plugins/DarkCore/templates').glob('*.bin')))))

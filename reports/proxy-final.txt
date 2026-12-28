@@ -4,3 +4,5 @@
 [08:34:50 INFO] [veloauth]: Auth server 'veloauth-embedded-limbo' configured (mode=embedded, client compatibility=Minecraft 1.8-26.3 (managed ViaVersion 5.12.3))
 [08:34:50 INFO] [veloauth]: Initialized in 7747 ms (H2 database, en language, bStats integration initialized)
 [08:34:50 INFO] [veloauth]: Ready - player connections allowed
+[08:37:06 INFO] [net.rafalohaki.veloauth.util.VirtualThreadExecutorProvider]: Virtual Thread executor shutdown completed successfully
+[08:37:06 INFO] [veloauth]: VeloAuth shutdown completed successfully

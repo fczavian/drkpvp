@@ -1,1 +1,1 @@
-World validation passed 190 masters 7926 Anvil chunks 1140 hashes
+World validation passed 7 mode worlds 22512 Anvil chunks 748 hashes

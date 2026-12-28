@@ -4,7 +4,7 @@ Keep production closed until completion. Record client versions, timings and ser
 
 ## Automated evidence
 
-Gradle verification runs duration and role caps, duplicate and out-of-range layout rejection, and 100,000 rating symmetry checks. The Paper console test loads the CombatCore manager and resolves its internal tag expiry method. It compares 17 inventory round trips, validates all 190 generated templates on startup, checks 16 registered NPC objects and tests candidate spawn coordinates across 170 duel layouts with 2–24 fighters. It mutates a disposable UHC world, compares a fresh world, inspects floor, wall and ceiling and prepares a Crystal world asynchronously. It does not prove GUI or combat behaviour. See reports and PROGRESS.md.
+Gradle verification runs duration and role caps, duplicate and out-of-range layout rejection, and 100,000 rating symmetry checks. The Paper console test loads the CombatCore manager and resolves its internal tag expiry method. It compares 17 inventory round trips, validates all 190 generated templates on startup, checks 16 registered NPC objects and tests candidate spawn coordinates across 170 duel layouts with 2–24 fighters. It mutates one UHC slot, compares a fresh slot in Duels, inspects floor, wall and ceiling and prepares a Crystal slot asynchronously. It does not prove GUI or combat behaviour. See reports and PROGRESS.md.
 
 ## Owner tests at the end
 
@@ -17,3 +17,6 @@ Gradle verification runs duration and role caps, duplicate and out-of-range layo
 7. **Four or more accounts** — Party leader change, custom teams, auto split, 2v2 and 1v3. Check friendly fire through direct hits, projectiles, splash effects, wind, fire, TNT, carts, anchors, crystals and lava. Verify clan membership totals, transfers, retained leadership, war timeout, admin dual accept, decline, spectators, cancellation and restart without awards.
 8. **Stats and moderation** — Use test identities on genuinely separate networks for rating checks. Shared IP must not earn rewards. Verify alert number four and later without exposing addresses. Verify private kills do not count. Test moderation hierarchy, missing reasons, duration caps, stacking, restart, expiry, unmute, unban and maintenance admission. Check scoreboard and daily/weekly rollovers in UTC.
 9. **Load and recovery** — Stage 20 players before increasing to 100 on suitable hardware. Capture spark under queue bursts, active FFA and simultaneous restores. Measure reset latency and p95 MSPT including spikes. Require 20 TPS and p95 below 15 ms. Test a stopped backup restore on an isolated host. On disposable copies test a corrupt snapshot, unavailable storage, interrupted reset and plugin mismatch. Check rollback and stale directories.
+
+## Shared world acceptance
+Run two UHC duels on the same layout while a party fight runs. Check spectator visibility, arena chat, fluids and projectiles. End one duel and verify the others continue unchanged. Check the next round starts clean. Confirm the world list stays at seven.
