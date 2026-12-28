@@ -338,16 +338,27 @@ public final class DarkCore extends JavaPlugin implements Listener {
       for (String mode : modes.values()) {
         Path dir = Bukkit.getWorldContainer().toPath().resolve(mode);
         Path marker = dir.resolve("darkcore.arena");
-        if (Files.notExists(dir, LinkOption.NOFOLLOW_LINKS) && Bukkit.getWorld(mode) == null) {
+        if (Bukkit.getWorld(mode) != null
+            || Files.isSymbolicLink(dir)
+            || Files.isSymbolicLink(marker))
+          throw new IOException("Refusing loaded or linked arena " + mode);
+        // Never authorize a reset by adding a marker to an existing world.
+        if (Files.isDirectory(dir, LinkOption.NOFOLLOW_LINKS)
+            && Files.notExists(marker, LinkOption.NOFOLLOW_LINKS)) {
+          Path backup =
+              Files.createTempDirectory(dir.getParent(), "darkcore-backup-" + mode + "-")
+                  .resolve(mode);
+          Files.move(dir, backup, StandardCopyOption.ATOMIC_MOVE);
+          getLogger().warning("Preserved unmarked arena at " + backup);
+        }
+        if (Files.notExists(dir, LinkOption.NOFOLLOW_LINKS)) {
           Files.createDirectory(dir);
           try (var input = jar.getInputStream(jar.getEntry("arenas/" + mode + "/level.dat"))) {
             Files.copy(input, dir.resolve("level.dat"));
           }
           Files.writeString(marker, "DarkCore disposable arena v1", StandardOpenOption.CREATE_NEW);
         }
-        if (Bukkit.getWorld(mode) != null
-            || Files.isSymbolicLink(dir)
-            || Files.isSymbolicLink(marker)
+        if (!Files.isRegularFile(marker, LinkOption.NOFOLLOW_LINKS)
             || !Files.readString(marker).strip().equals("DarkCore disposable arena v1")
             || !Files.isRegularFile(dir.resolve("level.dat")))
           throw new IOException("Refusing unmanaged or loaded world " + mode);

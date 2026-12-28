@@ -1,0 +1,6 @@
+Party PASS original files matched SHA256 and replacement was marked
+Duels PASS original files matched SHA256 and replacement was marked
+ClanWars PASS original files matched SHA256 and replacement was marked
+FFA PASS original files matched SHA256 and replacement was marked
+PrivateFFA PASS original files matched SHA256 and replacement was marked
+Editor PASS original files matched SHA256 and replacement was marked

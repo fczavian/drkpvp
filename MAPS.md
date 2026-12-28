@@ -1,4 +1,4 @@
-# World files in 0.4.1
+# World files in 0.4.2
 
 [server](server) contains seven Minecraft Java 1.21.11 Anvil worlds. Lobby is the default spawn. Editor holds private kit sessions. Duels hosts every ranked, unranked and direct duel. Party hosts party fights. ClanWars hosts wars. FFA and PrivateFFA separate public and private fights.
 
