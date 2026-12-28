@@ -10,3 +10,15 @@ tasks.register('verifyRules',JavaExec) {
     mainClass = 'dark.Rules'
 }
 check.dependsOn verifyRules
+sourceSets {
+    checks {
+        java.srcDir 'src/check/java'
+        compileClasspath += sourceSets.main.output
+        runtimeClasspath += sourceSets.main.output + fileTree(dir:'server/libraries',include:['**/sqlite-jdbc-*.jar','**/slf4j-api-*.jar'])
+    }
+}
+tasks.register('offlineChecks',JavaExec) {
+    classpath = sourceSets.checks.runtimeClasspath
+    mainClass = 'dark.OfflineChecks'
+}
+check.dependsOn offlineChecks

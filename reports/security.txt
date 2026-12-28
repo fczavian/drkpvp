@@ -1,0 +1,8 @@
+PASS rejected exposed backend
+PASS rejected disabled whitelist
+PASS rejected different forwarding secret
+PASS rejected weakened name protection
+PASS rejected disabled forwarding
+PASS rejected missing auth plugin
+PASS rejected interrupted arena copy
+PASS rejected corrupt level.dat

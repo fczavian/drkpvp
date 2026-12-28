@@ -1,15 +1,15 @@
 Sword: diamond_sword
-Axe: diamond_axe diamond_sword crossbow bow arrow:16 @shield
+Axe: diamond_axe diamond_sword crossbow bow arrow:6 @shield
 Mace: mace wind_charge:64 ender_pearl:16 golden_apple:12 @shield
 Spear: diamond_spear diamond_sword wind_charge:16 golden_apple:8 @shield
 SpearMace: netherite_spear mace wind_charge:64 ender_pearl:16 golden_apple:12 @shield
 ElytraMace: mace wind_charge:64 firework_rocket:64 ender_pearl:16 golden_apple:12 @totem_of_undying
-NethPot: netherite_sword ender_pearl:16 speed strength golden_apple:16 cooked_beef:32 heal*26
-DiaPot: diamond_sword ender_pearl:16 speed speed cooked_beef:32 heal*29
-SMP: netherite_sword netherite_axe ender_pearl:16 golden_apple:32 wind_charge:32 cobweb:32 water_bucket cooked_beef:32 strength speed @shield
+NethPot: netherite_sword netherite_axe ender_pearl:16 golden_apple:64 experience_bottle:64 strength speed resist totem_of_undying*5 strength speed shield heal*20 @totem_of_undying
+DiaPot: diamond_sword ender_pearl:16 speed resist cooked_beef:64 speed*3 heal*28
+SMP: netherite_sword netherite_axe ender_pearl:16 golden_apple:64 experience_bottle:64 shield speed strength totem_of_undying*8 cobweb:16 resist speed strength @totem_of_undying
 Crystal: netherite_sword end_crystal:64 obsidian:64 ender_pearl:16 golden_apple:64 netherite_pickaxe respawn_anchor:64 glowstone:64 experience_bottle:64 totem_of_undying*10 @totem_of_undying
 Anchor: netherite_sword respawn_anchor:64 glowstone:64 ender_pearl:16 golden_apple:32 netherite_pickaxe obsidian:64 totem_of_undying*8 @totem_of_undying
-UHC: diamond_sword diamond_axe bow golden_apple:8 cobblestone:64 water_bucket lava_bucket diamond_pickaxe cooked_beef:32 arrow:32 water_bucket lava_bucket oak_planks:64 @shield
+UHC: diamond_sword diamond_axe bow crossbow water_bucket lava_bucket golden_apple:13 cobblestone:64 oak_planks:64 arrow:16 water_bucket lava_bucket cobweb:8 diamond_pickaxe cobblestone:64 fishing_rod @shield
 Cart: diamond_sword bow rail:64 tnt_minecart*12 flint_and_steel arrow:32 golden_apple:16 @shield
 Bow: bow arrow:64 arrow:64
 Gapple: diamond_sword enchanted_golden_apple:32 strength speed

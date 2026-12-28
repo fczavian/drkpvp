@@ -4,7 +4,7 @@ Keep production closed until completion. Record client versions, timings and ser
 
 ## Automated evidence
 
-Gradle verification runs duration and role caps, duplicate and out-of-range layout rejection, and 100,000 rating symmetry checks. The Paper console test loads the CombatCore manager and resolves its internal tag expiry method. It compares 17 inventory round trips, validates all 190 generated templates on startup, checks 13 registered NPC objects and tests candidate spawn coordinates across 170 duel layouts with 2–24 fighters. It mutates a disposable UHC world, compares a fresh world, inspects floor, wall and ceiling and prepares a Crystal world asynchronously. It does not prove GUI or combat behaviour. See reports and PROGRESS.md.
+Gradle verification runs duration and role caps, duplicate and out-of-range layout rejection, and 100,000 rating symmetry checks. The Paper console test loads the CombatCore manager and resolves its internal tag expiry method. It compares 17 inventory round trips, validates all 190 generated templates on startup, checks 16 registered NPC objects and tests candidate spawn coordinates across 170 duel layouts with 2–24 fighters. It mutates a disposable UHC world, compares a fresh world, inspects floor, wall and ceiling and prepares a Crystal world asynchronously. It does not prove GUI or combat behaviour. See reports and PROGRESS.md.
 
 ## Owner tests at the end
 

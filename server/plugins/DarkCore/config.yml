@@ -9,7 +9,7 @@ rules:
   Sword:
     building: false
     breaking: false
-    hunger: false
+    hunger: true
     regeneration: true
     refill-on-kill: true
     pearl-ticks: 20

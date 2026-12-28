@@ -1,6 +1,7 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")"
+python3 ../release_check.py
 test -s forwarding.secret
 test -s plugins/veloauth-1.6.5.jar
 test -s plugins/veloauth/config.yml
