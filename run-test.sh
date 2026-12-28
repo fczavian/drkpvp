@@ -11,4 +11,4 @@ echo plugins
 echo 'darkcheck'
 sleep 32
 echo 'tps'
-echo stop ) | ./start.sh >"$log" 2>&1
+echo stop ) | java -XX:ActiveProcessorCount=4 -Xmx4G -jar server.jar nogui >"$log" 2>&1

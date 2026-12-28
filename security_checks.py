@@ -25,7 +25,7 @@ with tempfile.TemporaryDirectory() as temp:
         f=root/path;s=f.read_text();f.write_text(s.replace(x,y));reject(case,lambda:check(root));f.write_text(s)
     (root/'proxy/plugins/veloauth-1.6.5.jar').unlink()
     reject('missing auth plugin',lambda:check(root))
-    master=root/'Lobby';shutil.copytree('server/worlds/Lobby',master)
+    master=root/'Lobby';shutil.copytree('server/Lobby',master)
     tpl=Path('server/plugins/DarkCore/templates/Lobby-0-false.bin')
     validate(master,tpl)
     (master/'region/r.0.0.mca').write_bytes(bytes(8192))

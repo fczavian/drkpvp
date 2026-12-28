@@ -222,6 +222,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
       Bukkit.getScheduler().runTaskTimer(this, this::pets, 5, 5);
       getLogger().info("Ready with " + templates.size() + " verified snapshots");
     } catch (Exception e) {
+      Bukkit.shutdown();
       throw new IllegalStateException(e);
     }
   }
@@ -331,7 +332,55 @@ public final class DarkCore extends JavaPlugin implements Listener {
     }
   }
 
-  void openModes() {
+  // Only marked arena storage is disposable. Never touch Lobby or player data.
+  void restoreArenas() throws IOException {
+    try (var jar = new java.util.zip.ZipFile(getFile())) {
+      for (String mode : modes.values()) {
+        Path dir = Bukkit.getWorldContainer().toPath().resolve(mode);
+        Path marker = dir.resolve("darkcore.arena");
+        if (Bukkit.getWorld(mode) != null
+            || Files.isSymbolicLink(dir)
+            || Files.isSymbolicLink(marker)
+            || !Files.readString(marker).strip().equals("DarkCore disposable arena v1")
+            || !Files.isRegularFile(dir.resolve("level.dat")))
+          throw new IOException("Refusing unmanaged or loaded world " + mode);
+        String prefix = "arenas/" + mode + "/region/";
+        var entries =
+            jar.stream()
+                .filter(e -> e.getName().startsWith(prefix) && e.getName().endsWith(".mca"))
+                .toList();
+        int expected =
+            switch (mode) {
+              case "Editor" -> 1;
+              case "FFA", "PrivateFFA" -> 18;
+              default -> 170;
+            };
+        if (entries.size() != expected)
+          throw new IOException("Missing recovery regions for " + mode);
+        for (String folder : List.of("region", "entities", "poi")) {
+          Path path = dir.resolve(folder);
+          if (Files.isSymbolicLink(path)) throw new IOException("Linked region folder " + path);
+          Files.createDirectories(path);
+          try (var paths = Files.list(path)) {
+            for (Path file : paths.toList())
+              if (file.getFileName().toString().matches("[rc]\\.-?\\d+\\.-?\\d+\\.mc[ac]"))
+                Files.delete(file);
+          }
+        }
+        for (var entry : entries) {
+          String file = entry.getName().substring(prefix.length());
+          if (!file.matches("r\\.\\d+\\.\\d+\\.mca")) throw new IOException(file);
+          try (var stream = jar.getInputStream(entry)) {
+            Files.copy(stream, dir.resolve("region").resolve(file));
+          }
+        }
+      }
+    }
+    getLogger().info("Restored six arena worlds from DarkCore.jar");
+  }
+
+  void openModes() throws IOException {
+    restoreArenas();
     hub = Objects.requireNonNull(Bukkit.getWorld("Lobby"));
     for (var entry : modes.entrySet()) {
       Grid g = new Grid();

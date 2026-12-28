@@ -1,26 +1,25 @@
-[16:14:58 INFO]: [PluginRemapper] Remapping plugin 'plugins/DarkCore.jar'...
-[16:15:01 INFO]: [PluginRemapper] Done remapping plugin 'plugins/DarkCore.jar' in 3040ms.
-- CombatCore (1.0.0), DarkCore (0.3.0), FastAsyncWorldEdit (2.16.3+44adc13), GrimAC (2.3.74), LuckPerms (5.5.95), PlaceholderAPI (2.12.3), TAB (6.3.0), ViaVersion (5.13.2), WorldGuard (7.0.17+2370-e42d8bc)
-[16:15:22 ERROR]: Failed to request yggdrasil public key
-[16:15:49 INFO]: [DarkCore] Loading server plugin DarkCore v0.3.0
-[16:16:12 INFO]: [DarkCore] Enabling DarkCore v0.3.0
-[16:16:14 INFO]: [DarkCore] Mode worlds [Lobby, ClanWars, Party, Editor, FFA, PrivateFFA, Duels]
-[16:16:14 INFO]: [DarkCore] Ready with 190 verified snapshots
-[16:16:21 INFO]: Done (89.473s)! For help, type "help"
-[16:16:28 INFO]: [DarkCore] Prepared Sword-0-false async in 803ms
-[16:16:30 INFO]: [DarkCore] Prepared Editor-0-false async in 600ms
-[16:16:34 INFO]: ℹ Server Plugins (11):
-[16:16:34 INFO]:  - CombatCore, DarkCore, FastAsyncWorldEdit, GrimAC, LuckPerms, PlaceholderAPI, TAB, ViaVersion, WorldGuard
-[16:16:34 INFO]: [DarkCore] TOTP vector PASS
-[16:16:34 INFO]: [LP] Showing group entries:    (page 1 of 1 - 8 entries)
-[16:16:34 INFO]: [DarkCore] KIT MIGRATION AND CAPTURE PASS
-[16:16:34 INFO]: [DarkCore] ANVIL LOBBY DECORATION PASS
-[16:16:35 INFO]: [DarkCore] SEVEN WORLDS AND SAME-WORLD UHC ISOLATION PASS
-[16:16:35 INFO]: [DarkCore] SPAWN CHECK PASS • 170 variants and team sizes 2 through 24
-[16:16:35 INFO]: [DarkCore] DARKCHECK PASS • 17 kits, 190 snapshots, 16 NPCs, CombatCore, floor, walls, ceiling, isolated UHC reset
-[16:16:35 INFO]: [DarkCore] Prepared Crystal-2-false async in 979ms
-[16:16:35 INFO]: [DarkCore] ASYNC CHECK PASS
-[16:16:57 INFO]: [DarkCore] SAMPLE p95 3.791917 ms over 100 ticks, players 0
-[16:17:06 INFO]: TPS from last 1m, 5m, 15m: 19.1, 19.1, 19.1
-[16:17:06 INFO]: [DarkCore] Disabling DarkCore v0.3.0
-[16:17:08 INFO]: All RegionFile I/O tasks to complete
+- CombatCore (1.0.0), DarkCore (0.4.0), FastAsyncWorldEdit (2.16.3+44adc13), GrimAC (2.3.74), LuckPerms (5.5.95), PlaceholderAPI (2.12.3), TAB (6.3.0), ViaVersion (5.13.2), WorldGuard (7.0.17+2370-e42d8bc)
+[16:42:47 ERROR]: Failed to request yggdrasil public key
+[16:43:06 INFO]: [DarkCore] Loading server plugin DarkCore v0.4.0
+[16:43:29 INFO]: [DarkCore] Enabling DarkCore v0.4.0
+[16:43:30 INFO]: [DarkCore] Restored six arena worlds from DarkCore.jar
+[16:43:32 INFO]: [DarkCore] Mode worlds [Lobby, Party, ClanWars, Duels, PrivateFFA, FFA, Editor]
+[16:43:33 INFO]: [DarkCore] Ready with 190 verified snapshots
+[16:43:37 INFO]: Done (72.599s)! For help, type "help"
+[16:43:44 INFO]: [DarkCore] Prepared Sword-0-false async in 1148ms
+[16:43:46 INFO]: [DarkCore] Prepared Editor-0-false async in 899ms
+[16:43:51 INFO]: ℹ Server Plugins (11):
+[16:43:51 INFO]:  - CombatCore, DarkCore, FastAsyncWorldEdit, GrimAC, LuckPerms, PlaceholderAPI, TAB, ViaVersion, WorldGuard
+[16:43:51 INFO]: [DarkCore] TOTP vector PASS
+[16:43:51 INFO]: [LP] Showing group entries:    (page 1 of 1 - 8 entries)
+[16:43:51 INFO]: [DarkCore] KIT MIGRATION AND CAPTURE PASS
+[16:43:51 INFO]: [DarkCore] ANVIL LOBBY DECORATION PASS
+[16:43:54 INFO]: [DarkCore] SEVEN WORLDS AND SAME-WORLD UHC ISOLATION PASS
+[16:43:54 INFO]: [DarkCore] SPAWN CHECK PASS • 170 variants and team sizes 2 through 24
+[16:43:54 INFO]: [DarkCore] DARKCHECK PASS • 17 kits, 190 snapshots, 16 NPCs, CombatCore, floor, walls, ceiling, isolated UHC reset
+[16:43:54 INFO]: [DarkCore] Prepared Crystal-2-false async in 3340ms
+[16:43:54 INFO]: [DarkCore] ASYNC CHECK PASS
+[16:44:16 INFO]: [DarkCore] SAMPLE p95 2.840693 ms over 101 ticks, players 0
+> > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > [16:44:22 INFO]: TPS from last 1m, 5m, 15m: 18.2, 18.2, 18.2
+> [16:44:23 INFO]: [DarkCore] Disabling DarkCore v0.4.0
+[16:44:25 INFO]: All RegionFile I/O tasks to complete
