@@ -1,12 +1,27 @@
-# Original map plan
-Nightfall Citadel has fixed plaza, utility corner, rank hall and fame hall. Mirror Vault is the isolated editor.
+# World files in 0.2.0
 
-Each of the 17 kits in REQUIREMENTS §5 gets all ten duel designs with kit-specific geometry. Obsidian Court uses arcades, Crimson Crater a volcanic ring, Void Bridge twin suspended spans, Ashen Temple stepped ruins, Violet Foundry furnaces, Eclipse Garden terraces, Shard Basin crystal spires, Raven Keep battlements, Ember Rail a depot and Moon Dial radial markings. Keep decoration outside flat combat lanes. Extend spear lanes, raise flight ceilings, flatten blast arenas and deepen UHC terrain.
+Open [server/worlds](server/worlds) for the 190 complete Anvil masters. Every directory contains level.dat and four region files. Use the [lobby](server/worlds/Lobby-0-false), [editor](server/worlds/Editor-0-false), [UHC](server/worlds/UHC-0-false) and [sand FFA](server/worlds/Sand-17-true) as starting points. All files target Minecraft Java 1.21.11, DataVersion 4671. Use copies for external inspection. DarkCore and FancyNpcs supply menu actions, live holograms, NPCs and rank previews on Paper.
 
-Public FFA in kit order uses Blade Square, Split Oak, Hammer Rise, Pike Road, Storm Run, Night Wings, Nether Well, Diamond Baths, Broken Village, Prism Flats, Rift Plain, Deep Quarry, Switchyard, Arrow Vale, Golden Grove, Iron Ring and Last Disc. Dune Fault adds uneven anchor sand. Private and party FFA use isolated variants with protected staging decks and multiple exits.
+The name consists of the kit key, zero-based design number and FFA flag. Each of 17 duel kits has ten designs. Party and war sessions have independent instances. Public and private FFA use the same immutable master for each mode and different live copies. The extra sand map uses the Anchor kit. Runtime copies use server/dark_<uuid>. Restart never hands an old instance to a new match. Keep server/worlds and server/worlds.sha256 together. server/world is the Paper bootstrap world.
 
-Use separate void instances with noon and clear weather locked. Bedrock floor below layered terrain, barrier sides and roof. FREE → RESERVED → IN_USE → RESETTING → FREE. Queue when exhausted. After evacuation remove entities and pending hazards, paste budgeted slices and verify bounds, blocks and safe spawns before release. Quarantine errors. FFA swaps every 10 minutes with warnings at 60/10/3 seconds, preserving kit, health and streak under damage protection and clearing tags through CombatCore. Record reset duration and MSPT.
+| ID | Duel | FFA |
+|---|---|---|
+|0|Obsidian Court|Blade Square|
+|1|Crimson Crater|Split Oak|
+|2|Void Bridge|Hammer Rise|
+|3|Ashen Temple|Pike Road|
+|4|Violet Foundry|Storm Run|
+|5|Eclipse Garden|Night Wings|
+|6|Shard Basin|Nether Well|
+|7|Raven Keep|Diamond Baths|
+|8|Ember Rail|Broken Village|
+|9|Moon Dial|Prism Flats|
+|10–17| |Rift Plain, Deep Quarry, Switchyard, Arrow Vale, Golden Grove, Iron Ring, Last Disc, Dune Fault|
 
-## Generated build
+The lobby has gilded archways, stained-glass towers, amethyst rings, obsidian lighting and illuminated routes. Arena detail stays along the perimeter. The maps share a procedural architectural style and kit-specific floor, height and lane geometry. NPCs and decorative podium figures appear only on the running server.
 
-The 190 binary snapshots in server/plugins/DarkCore/templates are 170 duel kit/design combinations, 18 FFA definitions, a lobby and an editor. IDs follow the order in Terrain.java and kits.yml. Each FFA template can be instantiated independently for public and private use. Party and war matches currently use the kit's duel variants. The designs use distinct floor patterns and perimeter structures, a blackstone plaza, lighted towers and protected boundaries. These are procedural practice maps. The architecture and full scenery in the concept list above remain art direction for further detailing.
+## Editing and verification
+
+Use /dadmin → Duel arenas for a named logical clone, minX minZ maxX maxZ corners, enablement, inspection, per-kit access and confirmed deletion of copies. Clones share base terrain. Original masters are protected. The rectangle must include the central 17×17 area and is clamped to each kit's barriers. The custom bounds restrict movement, teleports, building and fluid spread. Physical perimeter blocks remain on the master perimeter.
+
+Edit offline on a copy for terrain changes, keep chunk coverage and safety boundaries, then run python3 check_worlds.py --index after reviewing the diff. Restart to discard warmed copies. For a complete procedural rebuild use worlds.py with numpy and nbtlib, world-base.dat and the matching server/plugins/DarkCore/templates/*.bin. This overwrites authored regions. Follow with the index step. A normal install requires neither Python package. Use python3 check_worlds.py to check 7,926 chunks, coordinates, data versions and hashes without changing anything.

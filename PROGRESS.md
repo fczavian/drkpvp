@@ -1,29 +1,27 @@
-# Dark PvP | Private test build 0.1.0
+# Dark PvP • 0.2.0 private release
 
-The current deliverable spans all eleven phases. It is a private vertical slice with working startup and automated checks. Full acceptance is still open. No public deployment or player login was attempted. The proxy and Paper were shut down after testing.
+Download the complete [test release](https://github.com/fczavian/drkpvp/releases/tag/v0.2.0-test). Read [installation](README.md), [world files](MAPS.md), [staff enrollment](RANK_PERMISSIONS.md) and [player acceptance](TESTS.md). Keep the server private. No real account, external webhook or storefront was used.
 
-| Phase | In the bundle | Remaining work or dependency |
-|---|---|---|
-| 1 | Decisions, original brief, pinned dependencies, map catalog, proxy topology | Final host, budget, expected concurrency and regional latency |
-| 2 | Paper 133, Java 21, Velocity 3.5.1, Java 25, VeloAuth mixed strict, whitelist, LuckPerms, scripts | Mojang connectivity, identity continuity, enforce staff two-factor policy, test failure paths |
-| 3 | Gradle source, DarkCore JAR, SQLite WAL, state transitions, locked lobby, CombatCore version check | Real join, command conflicts, indirect combat and expiry tests |
-| 4 | 17 editable loadouts, rule switches, isolated editor, saved slots, six-digit codes and preview | Competitive accuracy unverified. MCTiers returned HTTP 403. Layout mapping currently uses item order and falls back on size change. No full inventory-based admin kit capture |
-| 5 | Best-of duels, queue pairing, Elo, rematch, result inventory, isolated procedural copies, async chunk preparation | No permanent ready pool. Capacity overflow on direct invitations can refuse. Large groups, stalls, resets, disconnects and simultaneous deaths need tests |
-| 6 | Public and private FFA worlds, sand variant, safe area, 10-minute default swaps, countdown, invitations | Full indirect hazard attribution, party timed resets, guest lifecycle, exceptional teleport recovery and continuous load |
-| 7 | Party formats, clan leaders and officers, invites, transfer, war GUI, admin double accept, friendly fire, IP suppression, webhook queue | Independent clan tags and rename tooling, manual selection of war rosters, persistent anti-boost windows for wars and live Discord validation |
-| 8 | Settings, scoreboard, personal stats and UTC period leaderboards, three top-three text displays | Full clan and per-kit hologram coverage, all-time streak semantics, top-three statues, full menu pagination and stale-menu checks |
-| 9 | Four player ranks, separate staff, particles, win message, display companion, flight, store button | Animated prefixes, full death-message options, role-limit editor, staff management GUI, store compliance and live account linkage |
-| 10 | 190 template files, 13 NPC definitions, viewer placeholder, lobby zones, map inspection, enable/disable and kit restrictions | Detailed final art, NPC mirror tests, in-game map creation, cloning, deletion and corner editing. Generator creates fresh copies instead of incremental FAWE pasting |
-| 11 | Startup, restart, isolated UHC restore, async map test, idle sample, backup and migration checks | Post-restore login, 100-player spark profile, Grim tuning, security and exploit acceptance with actual clients |
+## Implementation since 0.1.0
+
+| Area | Changes and remaining boundaries |
+|---|---|
+| Host | Private Linux test profile, 20 slots, four Paper processor threads, 5 GiB maximum heap. No paid host selected. Production budget, region and concurrency are unconfirmed. |
+| Authentication | Velocity strict mixed authentication and modern forwarding. Added staff TOTP keypad, offline enrollment, replay protection, retry lockout and startup checks. Verify premium and offline session continuity on the deployment network. |
+| Core | Persistent war cooldowns, retained win-streak peaks, session checks before executing menu actions, indirect hazard tracking for arrows, TNT, carts, crystals, anchors, fire, lava and splash. Actual event attribution requires multiplayer checks. |
+| Kits | Admin inventory capture with confirmation and persistent overrides, material-aware item migration, 41-slot round trips. Sword, Axe, UHC, DiaPot, NethPot and SMP defaults reviewed against the [public CookieDuels practice reference](https://github.com/kagian2/cookieduels/blob/HEAD/src/main/java/dev/cookieduels/kit/DefaultKits.java). Official MCTiers site returned 403. Exact tournament parity remains unverified. |
+| Arenas | 190 real Anvil masters, async file staging, three-slot warm pool with initial Sword and Editor copies, direct-invitation capacity queue, custom named variants and bounded per-kit arenas. Reset by replacing the world with a fresh copy. Master files never receive player changes. |
+| FFA | Separate public and private copies, guest host tracking and rank check at death, party swaps with warnings, failed-teleport fallback, temporary protection during swaps. |
+| Clans | Unique tags, administrative rename, manual reserves, roster locks and cooldowns across restarts. Leaders remain included. Both sides use the smaller available lineup. Webhook queue is disabled without a valid private URL. |
+| Display | 26 top-three text boards including all 17 Elo kits and three clan metrics. Three champion NPC positions use the leading kill profiles when available. Multi-page selectors and player leaderboards. |
+| Ranks | Animated Baadshah TAB prefix, selectable death messages, staff management for lower roles, adjustable punishment ceilings. Checkout remains disabled pending commercial review and owner setup. |
+| Maps | Gilded gateways, glass towers, lit paths, perimeter structures and protected boundaries. Admin creation clones an existing base, with independent restrictions and corners. Bespoke geometry is authored offline. See [map index](MAPS.md). |
+| Operations | Restored three data stores into a separate installation. Checked compiler, startup, restart, Anvil readback, stored profiles, invalid configurations, missing auth plugin, corrupt data, status responses, NPC count and isolated reset. Real-client performance and anticheat tuning remain open. |
 
 ## Evidence
 
-Gradle clean build and verifyRules passed on JDK 21. The final plugin JAR tested on Paper has SHA-256 201c75f117a1880f04925b01943c860d0b528759afd33b25c1019ad4d5ea6ad2. The owner's CombatCore JAR hash matched the original. All eleven plugins registered. Both status ports answered protocol 774. LuckPerms listed eight groups on restart. The proxy loaded VeloAuth with the embedded protocol translator and announced readiness. This did not exercise a Mojang session or offline registration.
-
-Paper startup logged a refused Yggdrasil public-key request. FancyAnalytics reported an event error on the fresh installation. No Discord URL, live checkout credentials, DNS, host or public listener was configured. Backups contain secrets. The distribution excludes active forwarding secrets. Keep owner files private.
-
-The last diagnostic created two UHC test copies in 1.060 and 1.682 seconds. The concurrent Crystal preparation completed in 6.560 seconds. These figures include diagnostic overhead. World registration still runs on the main thread. A preceding fresh-install run reported 17.1 TPS during the startup and world-creation window and a later idle p95 of 3.34 ms over 101 ticks. Neither is a production load test. See reports for the final restart measurements.
-
-Read README.md before launch, then use TESTS.md for account and operational checks. Keep the instance private until the remaining security and performance checks pass.
-
-The final restart showed 18.3 TPS in the diagnostic window and a subsequent empty-server p95 sample of 0.854 ms over 101 ticks. After shutdown the private backup was extracted to a separate directory. DarkCore storage, the plugin JAR, LuckPerms database and forwarding settings matched byte for byte. SQLite integrity and the restored index of 190 templates passed. A live post-restore login is still required.
+- [Gradle](reports/build.txt) includes 100 synthetic profiles and 1,700 ratings written and reopened, failed database initialization, staff MFA, role limits, rating symmetry and layout tests.
+- [World checks](reports/worlds.txt) cover all 7,926 chunks, 760 region files and 190 level files. Paper loaded the decorated lobby. Two independent UHC worlds were created in 77 ms and 45 ms in the restored run. Async Crystal preparation took 235 ms. These are samples on this machine.
+- [Security checks](reports/security.txt) exercised eight invalid local fixtures. [Archive and migration checks](reports/verify.txt) include UUID migration collision and backup checks. [Status](reports/status.txt) records the two protocol 774 responses.
+- [Paper](reports/paper-final.txt) and [Velocity](reports/proxy-final.txt) are selected lines from the restored run. The Paper process still reported a refused Yggdrasil public-key request, even though a separate HTTPS request to the official public keys endpoint succeeded. A FancyAnalytics event also failed. Neither log should be interpreted as a verified user login.
+- The launch profile is private, with no production domain, checkout or Discord endpoint. Before public deployment verify host connectivity, actual account logins, reserves and team damage, guest expiry, GUI operation, Grim alerts, failure recovery and the 100-player spark target. [TESTS.md](TESTS.md) is the owner checklist.

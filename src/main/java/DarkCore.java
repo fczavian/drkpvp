@@ -60,6 +60,10 @@ public final class DarkCore extends JavaPlugin implements Listener {
     int streak, hits;
     Inventory gui;
     Map<Integer, Runnable> actions = new HashMap<>();
+    UUID inviter, fireOwner;
+    boolean verified;
+    String pin = "";
+    String capture = "";
     Result result;
     boolean frozen, vanish, quitting;
     World preview;
@@ -74,12 +78,16 @@ public final class DarkCore extends JavaPlugin implements Listener {
   }
 
   class Room {
+    final Set<UUID> placed = new HashSet<>();
+    final Map<Location, UUID> sources = new HashMap<>();
     World w;
     Terrain t;
     String mode, kit;
     int roundTarget, round;
     long timer;
-    boolean active, closed, ranked, friendlyFire;
+    boolean active, closed, ranked, friendlyFire, waiting;
+    long swapAt;
+    int design, x1, z1, x2, z2;
     Map<Player, Integer> teams = new LinkedHashMap<>();
     Set<Player> alive = new HashSet<>();
     Map<Integer, Integer> wins = new HashMap<>();
@@ -149,6 +157,10 @@ public final class DarkCore extends JavaPlugin implements Listener {
   }
 
   int role(Player p) {
+    return locked(p) ? 0 : staffLevel(p);
+  }
+
+  int staffLevel(Player p) {
     for (int i = 4; i > 0; i--) if (p.hasPermission("darkpvp.staff." + roles[i])) return i;
     return 0;
   }
@@ -166,6 +178,19 @@ public final class DarkCore extends JavaPlugin implements Listener {
       kits = new Kits(new File(getDataFolder(), "kits.yml"));
       db = new Store(new File(getDataFolder(), "dark.db").getPath(), getLogger());
       db.ready();
+      db.worker
+          .submit(
+              () -> {
+                auth.read(getDataFolder().toPath().resolve("staff-keys"));
+                return true;
+              })
+          .get();
+      for (String name : kits.base.keySet()) {
+        String packed = db.get("official/" + name);
+        if (!packed.isEmpty())
+          kits.base.put(
+              name, ItemStack.deserializeItemsFromBytes(Base64.getDecoder().decode(packed)));
+      }
       lobby = new Terrain(0, "Lobby", false);
       add(lobby);
       add(new Terrain(0, "Editor", false));
@@ -192,6 +217,8 @@ public final class DarkCore extends JavaPlugin implements Listener {
       Bukkit.getPluginManager().registerEvents(this, this);
       Bukkit.getScheduler().runTaskTimer(this, this::tick, 20, 20);
       later(80, this::buildNPCs);
+      later(100, () -> warm(template("Sword", 0, false)));
+      later(150, () -> warm(template("Editor", 0, false)));
       Bukkit.getScheduler().runTaskTimer(this, this::pets, 5, 5);
       getLogger().info("Ready with " + templates.size() + " verified snapshots");
     } catch (Exception e) {
@@ -236,7 +263,32 @@ public final class DarkCore extends JavaPlugin implements Listener {
   }
 
   World create(Terrain t, boolean sync) {
+    String name = stage(t);
+    return openMaster(t, sync, name);
+  }
+
+  String stage(Terrain t) {
     String name = "dark_" + UUID.randomUUID();
+    Path root = Bukkit.getWorldContainer().toPath(),
+        master = root.resolve("worlds").resolve(t.key()),
+        dir = root.resolve(name);
+    try {
+      Files.createDirectories(dir.resolve("region"));
+      Files.copy(master.resolve("level.dat"), dir.resolve("level.dat"));
+      for (int x = -1; x <= 0; x++)
+        for (int z = -1; z <= 0; z++) {
+          String file = "region/r." + x + "." + z + ".mca";
+          Path source = master.resolve(file);
+          if (Files.size(source) < 12288) throw new IOException("Missing chunks in " + source);
+          Files.copy(source, dir.resolve(file));
+        }
+    } catch (IOException e) {
+      throw new IllegalStateException("Cannot stage " + t.key(), e);
+    }
+    return name;
+  }
+
+  World openMaster(Terrain t, boolean sync, String name) {
     long start = now();
     World w =
         Objects.requireNonNull(
@@ -250,11 +302,59 @@ public final class DarkCore extends JavaPlugin implements Listener {
     return w;
   }
 
+  final Map<String, World> readyWorlds = new LinkedHashMap<>();
+  final Set<String> warming = new HashSet<>();
+
+  void warm(Terrain t) {
+    if (readyWorlds.size() + warming.size() >= 3
+        || readyWorlds.containsKey(t.key())
+        || !warming.add(t.key())) return;
+    stageAsync(
+        t,
+        w -> {
+          warming.remove(t.key());
+          readyWorlds.put(t.key(), w);
+        },
+        () -> warming.remove(t.key()));
+  }
+
   void prepare(Terrain t, Consumer<World> callback, Runnable fail) {
+    World ready = readyWorlds.remove(t.key());
+    if (ready != null) {
+      later(1, () -> callback.accept(ready));
+      later(20, () -> warm(t));
+      return;
+    }
+    stageAsync(
+        t,
+        w -> {
+          callback.accept(w);
+          later(40, () -> warm(t));
+        },
+        fail);
+  }
+
+  void stageAsync(Terrain t, Consumer<World> callback, Runnable fail) {
+    CompletableFuture.supplyAsync(() -> stage(t), db.worker)
+        .whenComplete(
+            (name, error) ->
+                later(
+                    1,
+                    () -> {
+                      if (error != null) {
+                        getLogger().severe(error.toString());
+                        fail.run();
+                        return;
+                      }
+                      loadStaged(t, name, callback, fail);
+                    }));
+  }
+
+  void loadStaged(Terrain t, String name, Consumer<World> callback, Runnable fail) {
     long start = now();
     World w;
     try {
-      w = create(t, false);
+      w = openMaster(t, false, name);
     } catch (Exception ex) {
       getLogger().severe(ex.toString());
       fail.run();
@@ -347,6 +447,9 @@ public final class DarkCore extends JavaPlugin implements Listener {
     boolean edit = a.state == State.EDITOR;
     clearTag(p);
     clean(p);
+    a.inviter = null;
+    a.fireOwner = null;
+    a.capture = "";
     a.state = State.LOBBY;
     a.room = null;
     a.exit = 0;
@@ -394,7 +497,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
     e.setJoinMessage(null);
     if (db.failed
         || !Bukkit.getPluginManager().isPluginEnabled("LuckPerms")
-        || db.get("maintenance").equals("on") && role(p) < 1
+        || db.get("maintenance").equals("on") && staffLevel(p) < 1
         || punished(p, "ban")) {
       p.kickPlayer(
           db.get("maintenance").equals("on")
@@ -405,6 +508,15 @@ public final class DarkCore extends JavaPlugin implements Listener {
     sessions.put(p, new Session());
     db.put(key(p, "name"), p.getName());
     home(p);
+    if (locked(p)) {
+      s(p).frozen = true;
+      later(
+          2,
+          () -> {
+            if (locked(p)) pin(p);
+          });
+      return;
+    }
     if (!p.hasPlayedBefore()) tell(p, "Use your compass to explore Dark PvP.");
     if (rank(p) == 3) Bukkit.broadcastMessage(prefix + "§5Baadshah §f" + p.getName() + " joined");
   }
@@ -468,6 +580,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
     return p != null
         && s(p) != null
         && !p.isDead()
+        && !locked(p)
         && !s(p).quitting
         && s(p).state == State.LOBBY
         && !s(p).frozen
@@ -497,12 +610,19 @@ public final class DarkCore extends JavaPlugin implements Listener {
   }
 
   void select(Player p, String title, List<String> entries, Consumer<String> action) {
+    page(p, title, List.copyOf(entries), action, 0);
+  }
+
+  void page(Player p, String title, List<String> entries, Consumer<String> action, int offset) {
     menu(p, title);
-    int n = 0;
-    for (String k : entries) {
-      if (n >= 28) break;
-      button(p, slot(n++), Material.ENCHANTED_BOOK, k, () -> action.accept(k));
+    for (int i = offset; i < Math.min(entries.size(), offset + 28); i++) {
+      String k = entries.get(i);
+      button(p, slot(i - offset), Material.ENCHANTED_BOOK, k, () -> action.accept(k));
     }
+    if (offset > 0)
+      button(p, 47, Material.ARROW, "Previous", () -> page(p, title, entries, action, offset - 28));
+    if (offset + 28 < entries.size())
+      button(p, 51, Material.ARROW, "Next", () -> page(p, title, entries, action, offset + 28));
   }
 
   void choose(Player p, Consumer<String> c) {
@@ -510,13 +630,22 @@ public final class DarkCore extends JavaPlugin implements Listener {
   }
 
   void maps(Player p, Consumer<Integer> c) {
-    var list = new ArrayList<>(List.of(Terrain.maps));
+    var options = catalog();
+    var list = new ArrayList<>(options.keySet());
+    list.removeIf(name -> "true".equals(db.get("map/" + options.get(name) + "/disabled")));
+    if (list.isEmpty()) {
+      tell(p, "No maps enabled.");
+      return;
+    }
     list.add("Random");
     select(
         p,
         "Choose map",
         list,
-        k -> c.accept(k.equals("Random") ? new Random().nextInt(10) : list.indexOf(k)));
+        k ->
+            c.accept(
+                options.get(
+                    k.equals("Random") ? list.get(new Random().nextInt(list.size() - 1)) : k)));
   }
 
   void prompt(Player p, String text, String cmd) {
@@ -570,7 +699,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
                             invite(
                                 p,
                                 q,
-                                k + " • " + Terrain.maps[i] + " • Best of " + n,
+                                k + " • " + title(i) + " • Best of " + n,
                                 "Duels",
                                 () -> {
                                   if (s(p).party == null && s(q).party == null)
@@ -604,7 +733,8 @@ public final class DarkCore extends JavaPlugin implements Listener {
   }
 
   boolean capacity() {
-    return rooms.stream().filter(r -> !r.ffa()).count() < getConfig().getInt("max-matches");
+    return rooms.stream().filter(r -> !r.ffa() && !r.waiting).count()
+        < getConfig().getInt("max-matches");
   }
 
   void pair() {
@@ -622,7 +752,15 @@ public final class DarkCore extends JavaPlugin implements Listener {
             Map.of(p, 0, q, 1),
             "duel",
             s(p).kit,
-            new Random().nextInt(10),
+            catalog().values().stream()
+                .filter(i -> allowed(i, s(p).kit))
+                .min(
+                    Comparator.comparingInt(
+                        i ->
+                            readyWorlds.containsKey(template(s(p).kit, baseDesign(i), false).key())
+                                ? 0
+                                : 1))
+                .orElse(-1),
             1,
             k.startsWith("Ranked"));
       }
@@ -633,8 +771,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
     if (!allowed(design, kit)
         || teams.size() < 2
         || new HashSet<>(teams.values()).size() < 2
-        || !teams.keySet().stream().allMatch(this::free)
-        || !capacity()) {
+        || !teams.keySet().stream().allMatch(this::free)) {
       teams.keySet().forEach(p -> tell(p, "Match unavailable. Check teams and arena capacity."));
       return;
     }
@@ -645,11 +782,11 @@ public final class DarkCore extends JavaPlugin implements Listener {
               .distinct()
               .sorted()
               .collect(Collectors.joining(":"));
-      if (warCooldown.getOrDefault(pair, 0L) > now()) {
+      if (Long.parseLong(db.data.getOrDefault("war-cooldown/" + pair, "0")) > now()) {
         teams.keySet().forEach(p -> tell(p, "War rematch cooldown."));
         return;
       }
-      warCooldown.put(pair, now() + 600000);
+      db.put("war-cooldown/" + pair, now() + 600000);
     }
     Room r = new Room();
     r.mode = mode;
@@ -658,7 +795,10 @@ public final class DarkCore extends JavaPlugin implements Listener {
     r.ranked = ranked;
     r.teams.putAll(teams);
     r.roundTarget = rounds / 2 + 1;
-    r.t = template(kit, design, false);
+    r.design = design;
+    r.t = template(kit, baseDesign(design), false);
+    border(r);
+    r.waiting = !capacity();
     r.timer = Long.MAX_VALUE;
     rooms.add(r);
     for (Player p : teams.keySet()) {
@@ -666,11 +806,16 @@ public final class DarkCore extends JavaPlugin implements Listener {
       s(p).state = State.QUEUE;
       s(p).room = r;
       s(p).kit = kit;
-      tell(p, "Preparing arena…");
+      tell(p, r.waiting ? "All arenas busy • queued" : "Preparing arena…");
       if (mode.equals("duel"))
         s(p).lastOpponent =
             teams.keySet().stream().filter(q -> q != p).findFirst().get().getUniqueId();
     }
+    if (!r.waiting) begin(r);
+  }
+
+  void begin(Room r) {
+    r.waiting = false;
     prepare(
         r.t,
         w -> {
@@ -700,6 +845,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
 
   void round(Room r) {
     r.active = false;
+    clearHazards(r);
     r.round++;
     r.alive.clear();
     r.alive.addAll(r.teams.keySet());
@@ -713,7 +859,12 @@ public final class DarkCore extends JavaPlugin implements Listener {
       a.state = State.COUNTDOWN;
       clearTag(p);
       equip(p, r);
-      int radius = r.kit.equals("Sumo") ? 4 : Math.min(25, r.t.r - 8);
+      int radius =
+          r.kit.equals("Sumo")
+              ? 4
+              : Math.min(
+                  25,
+                  Math.min(r.t.r - 8, Math.min(Math.min(-r.x1, -r.z1), Math.min(r.x2, r.z2)) - 1));
       double angle = 2 * Math.PI * i++ / r.teams.size();
       Location loc =
           r.t.at(r.w, (int) (radius * Math.sin(angle)), (int) (radius * Math.cos(angle)));
@@ -724,7 +875,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
       }
       for (var entry : r.teams.entrySet())
         tell(p, "Team " + (entry.getValue() + 1) + " • " + entry.getKey().getName());
-      tell(p, Terrain.maps[r.t.design] + " • Round " + r.round + " • Team " + (r.teams.get(p) + 1));
+      tell(p, title(r.design) + " • Round " + r.round + " • Team " + (r.teams.get(p) + 1));
     }
     visibility();
     r.timer = now() + 5000;
@@ -735,7 +886,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
     if (r == null || r.closed || r.ffa() || !r.alive.remove(p)) return;
     s(p).state = State.SPECTATING;
     clearTag(p);
-    if (!p.isDead() && !s(p).quitting) p.setGameMode(GameMode.SPECTATOR);
+    if (!p.isDead() && !locked(p) && !s(p).quitting) p.setGameMode(GameMode.SPECTATOR);
     Set<Integer> left = r.alive.stream().map(r.teams::get).collect(Collectors.toSet());
     if (left.size() > 1) return;
     r.active = false;
@@ -782,6 +933,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
   void finish(Room r, Integer winner) {
     if (r.closed) return;
     r.closed = true;
+    clearHazards(r);
     rooms.remove(r);
     if (winner != null && r.mode.equals("duel") && r.teams.size() == 2) {
       snapshotResults(r);
@@ -797,10 +949,20 @@ public final class DarkCore extends JavaPlugin implements Listener {
           tell(l, w.getName() + " • " + db.get(key(w, "win")));
         }
         inc(w, "Wins");
-        inc(w, "Win Streak");
-        db.put(key(l, "Win Streak"), 0);
-        for (String periodName : List.of("Daily", "Weekly"))
-          db.put(key(l, period(periodName) + "Win Streak"), 0);
+        for (String range : List.of("All time", "Daily", "Weekly")) {
+          String span = period(range);
+          String current = key(w, span + "current-wins");
+          String best = key(w, span + "Win Streak");
+          int n = db.num(current, 0) + 1;
+          db.batch(
+              Map.of(
+                  current,
+                  "" + n,
+                  best,
+                  "" + Math.max(n, db.num(best, 0)),
+                  key(l, span + "current-wins"),
+                  "0"));
+        }
         if (r.ranked) {
           String k = "ELO " + r.kit;
           int a = stat(w, k), b = stat(l, k), d = Rules.elo(a, b);
@@ -811,6 +973,9 @@ public final class DarkCore extends JavaPlugin implements Listener {
       }
     }
     if (r.mode.equals("war")) {
+      if (winner != null)
+        for (String clanName : r.teams.keySet().stream().map(this::clan).distinct().toList())
+          db.put("wars/" + clanName, db.num("wars/" + clanName, 0) + 1);
       db.put("war/" + now(), r.teams.toString() + " winner " + winner);
       if (winner != null)
         r.teams.entrySet().stream()
@@ -949,29 +1114,49 @@ public final class DarkCore extends JavaPlugin implements Listener {
   void reset(Room r) {
     if (r.w == null || r.timer == Long.MAX_VALUE) return;
     World old = r.w;
+    long deadline = r.timer;
+    int round = r.round;
+    r.swapAt = 0;
     r.timer = Long.MAX_VALUE;
     prepare(
         r.t,
         fresh -> {
-          if (r.closed) {
+          if (r.closed || r.round != round || !r.active) {
             retire(fresh);
             return;
           }
+          clearHazards(r);
           r.w = fresh;
-          r.timer = now() + resetTime(r);
+          r.timer = r.ffa() ? now() + resetTime(r) : deadline;
+          r.swapAt = now() + resetTime(r);
+          int pos = 0;
           for (Player p : List.copyOf(old.getPlayers())) {
             clearTag(p);
             p.setNoDamageTicks(60);
             p.setFallDistance(0);
             p.setFireTicks(0);
-            if (!p.teleport(r.t.at(fresh, 0, 0))) {
+            double angle = 2 * Math.PI * pos++ / Math.max(1, r.teams.size());
+            int radius =
+                r.ffa()
+                    ? 3
+                    : r.kit.equals("Sumo")
+                        ? 4
+                        : Math.min(18, Math.min(Math.min(-r.x1, -r.z1), Math.min(r.x2, r.z2)) - 1);
+            if (!p.teleport(
+                r.t.at(
+                    fresh, (int) (radius * Math.cos(angle)), (int) (radius * Math.sin(angle))))) {
               depart(p, false);
               home(p);
             }
           }
           retire(old);
         },
-        () -> r.timer = now() + 65000);
+        () -> {
+          if (!r.closed) {
+            r.timer = r.ffa() ? now() + 65000 : deadline;
+            r.swapAt = now() + 65000;
+          }
+        });
   }
 
   boolean safe(Location l) {
@@ -1077,6 +1262,10 @@ public final class DarkCore extends JavaPlugin implements Listener {
   }
 
   void edit(Player p, String k) {
+    edit(p, k, false);
+  }
+
+  void edit(Player p, String k, boolean capture) {
     if (!free(p)) return;
     menu(p, k + " layouts");
     for (int i = 1; i <= new int[] {1, 2, 3, 5}[rank(p)]; i++) {
@@ -1087,6 +1276,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
           Material.BOOK,
           "Layout " + n,
           () -> {
+            s(p).capture = capture && role(p) >= 3 ? k : "";
             db.put(key(p, "slot/" + k), n);
             Session a = s(p);
             a.state = State.QUEUE;
@@ -1107,6 +1297,11 @@ public final class DarkCore extends JavaPlugin implements Listener {
                     return;
                   }
                   p.getInventory().setContents(kits.load(k, db.get(layout(p, k))));
+                  if (a.capture.equals(k) && role(p) >= 3) {
+                    p.setGameMode(GameMode.CREATIVE);
+                    tell(
+                        p, "Admin capture • arrange all 41 slots. Green confirms. /spawn cancels.");
+                  }
                   Material[] buttons = {
                     Material.EMERALD_BLOCK,
                     Material.REDSTONE_BLOCK,
@@ -1143,6 +1338,32 @@ public final class DarkCore extends JavaPlugin implements Listener {
   }
 
   void save(Player p) {
+    if (!s(p).capture.isEmpty()) {
+      String name = s(p).capture;
+      if (role(p) < 3 || !s(p).kit.equals(name)) {
+        home(p);
+        return;
+      }
+      ItemStack[] content = p.getInventory().getContents();
+      byte[] bytes = ItemStack.serializeItemsAsBytes(content);
+      if (bytes.length > 65536) {
+        tell(p, "Kit exceeds 64 KiB");
+        return;
+      }
+      select(
+          p,
+          "Replace " + name + "?",
+          List.of("Confirm replacement", "Cancel"),
+          choice -> {
+            if (role(p) >= 3 && s(p).capture.equals(name) && choice.startsWith("Confirm")) {
+              db.put("official/" + name, Base64.getEncoder().encodeToString(bytes));
+              kits.base.put(name, ItemStack.deserializeItemsFromBytes(bytes));
+              audit(p, "updated official kit " + name);
+            }
+            home(p);
+          });
+      return;
+    }
     String k = s(p).kit;
     String value = kits.encode(k, p.getInventory().getContents());
     if (value == null || !p.getItemOnCursor().getType().isAir()) {
@@ -1375,7 +1596,11 @@ public final class DarkCore extends JavaPlugin implements Listener {
   List<Player> fighters(String c) {
     return new ArrayList<>(
         sessions.keySet().stream()
-            .filter(p -> c.equals(clan(p)) && free(p))
+            .filter(
+                p ->
+                    c.equals(clan(p))
+                        && free(p)
+                        && (leader(p) || !db.get(key(p, "bench")).equals("yes")))
             .sorted(Comparator.comparing((Player p) -> !leader(p)).thenComparing(Player::getName))
             .toList());
   }
@@ -1384,6 +1609,18 @@ public final class DarkCore extends JavaPlugin implements Listener {
     String c = clan(p);
     String cmd = args.length == 0 ? "" : args[0];
     String value = args.length == 2 ? args[1] : "";
+    if (cmd.equals("tag") && leader(p) && !lockedClan(c)) {
+      String newTag = value.toUpperCase(Locale.ROOT);
+      if (!newTag.matches("[A-Z0-9]{2,6}")
+          || db.data.entrySet().stream()
+              .anyMatch(e -> e.getKey().startsWith("tag/") && e.getValue().equals(newTag))) {
+        tell(p, "Choose a unique 2–6 character tag.");
+        return;
+      }
+      db.put("tag/" + c, newTag);
+      tell(p, "Tag updated.");
+      return;
+    }
     if (!c.isEmpty() && lockedClan(c)) {
       tell(p, "Clan roster locked during war.");
       return;
@@ -1449,14 +1686,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
                               invite(
                                   p,
                                   q,
-                                  c
-                                      + " vs "
-                                      + enemy
-                                      + " • "
-                                      + k
-                                      + " • "
-                                      + Terrain.maps[i]
-                                      + " BO"
+                                  c + " vs " + enemy + " • " + k + " • " + title(i) + " BO"
                                       + rounds,
                                   "Duels",
                                   () -> {
@@ -1477,7 +1707,16 @@ public final class DarkCore extends JavaPlugin implements Listener {
     }
     var ids = members(c);
     int kills = ids.stream().mapToInt(id -> db.num(id + "/Kills", 0)).sum();
-    menu(p, c + " • " + kills + " kills • " + db.num("warwins/" + c, 0) + " wins");
+    menu(
+        p,
+        c
+            + " • "
+            + kills
+            + " kills • "
+            + db.num("warwins/" + c, 0)
+            + " wins • "
+            + 100 * db.num("warwins/" + c, 0) / Math.max(1, db.num("wars/" + c, 0))
+            + "%");
     int n = 0;
     for (String id : ids)
       button(
@@ -1509,6 +1748,8 @@ public final class DarkCore extends JavaPlugin implements Listener {
       button(p, 46, Material.PAPER, "Invite", () -> prompt(p, "Player name", "clan invite "));
     if (leader(p)) {
       button(p, 46, Material.PAPER, "Invite", () -> prompt(p, "Player name", "clan invite "));
+      button(p, 48, Material.NAME_TAG, "Clan tag", () -> prompt(p, "Tag", "clan tag "));
+      button(p, 50, Material.SHIELD, "War roster", () -> roster(p));
       button(p, 47, Material.DIAMOND_SWORD, "War", () -> prompt(p, "Enemy leader", "clan war "));
       button(
           p,
@@ -1536,6 +1777,8 @@ public final class DarkCore extends JavaPlugin implements Listener {
                               changes.put(id + "/officer", "");
                             });
                     changes.put("warwins/" + c, "0");
+                    changes.put("tag/" + c, "");
+                    changes.put("wars/" + c, "0");
                     changes.put("leader/" + c, "");
                     db.batch(changes);
                     p.closeInventory();
@@ -1565,7 +1808,12 @@ public final class DarkCore extends JavaPlugin implements Listener {
     if (!(e.getWhoClicked() instanceof Player p) || s(p) == null) return;
     Session a = s(p);
     activity(p);
-    if (e.getView().getTopInventory() == a.gui) {
+    if (e instanceof InventoryCreativeEvent
+        && !a.capture.isEmpty()
+        && role(p) >= 3
+        && a.state == State.EDITOR
+        && e.getView().getTopInventory() != a.gui) return;
+    if (a.gui != null && e.getView().getTopInventory().equals(a.gui)) {
       e.setCancelled(true);
       Runnable action = a.actions.get(e.getRawSlot());
       if (action != null && e.isLeftClick() && !e.isShiftClick()) {
@@ -1574,8 +1822,11 @@ public final class DarkCore extends JavaPlugin implements Listener {
             1,
             () -> {
               if (s(p) == a
-                  && p.getOpenInventory().getTopInventory() == old
-                  && (free(p) || a.state == State.EDITOR)) action.run();
+                  && a.gui == old
+                  && a.actions.get(e.getRawSlot()) == action
+                  && p.getOpenInventory().getTopInventory().equals(old)
+                  && (free(p) || locked(p) && a.frozen || a.state == State.EDITOR && !locked(p)))
+                action.run();
             });
       }
       return;
@@ -1617,6 +1868,10 @@ public final class DarkCore extends JavaPlugin implements Listener {
     Session a = s(p);
     if (a == null) return;
     if (fighting(p)) {
+      if (e.getClickedBlock() != null
+          && e.getClickedBlock().getType() == Material.RESPAWN_ANCHOR
+          && e.getAction().isRightClick())
+        a.room.sources.put(e.getClickedBlock().getLocation(), p.getUniqueId());
       if (a.room.ffa()
           && (safe(p.getLocation())
               || e.getClickedBlock() != null && safe(e.getClickedBlock().getLocation())))
@@ -1670,6 +1925,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
 
   boolean modify(Player p, Block b) {
     return fighting(p)
+        && !beyond(s(p).room, b.getLocation())
         && rule(s(p).kit, "building")
         && (!s(p).room.ffa() || !safe(b.getLocation()))
         && b.getY() > 30
@@ -1692,19 +1948,24 @@ public final class DarkCore extends JavaPlugin implements Listener {
       return;
     }
     Room r = s(p).room;
+    r.sources.put(b.getLocation(), p.getUniqueId());
     Material m = b.getType();
     World w = b.getWorld();
     if (r.ffa())
       later(
           600,
           () -> {
-            if (!r.closed && r.w == w && b.getType() == m) b.setType(Material.AIR);
+            if (!r.closed && r.w == w && b.getType() == m) {
+              b.setType(Material.AIR);
+              r.sources.remove(b.getLocation());
+            }
           });
   }
 
   @EventHandler
   public void bucket(PlayerBucketEmptyEvent e) {
     if (!modify(e.getPlayer(), e.getBlock())) e.setCancelled(true);
+    else s(e.getPlayer()).room.sources.put(e.getBlock().getLocation(), e.getPlayer().getUniqueId());
   }
 
   @EventHandler
@@ -1763,6 +2024,19 @@ public final class DarkCore extends JavaPlugin implements Listener {
         e.getDamageSource().getCausingEntity() instanceof Player who
             ? who
             : e instanceof EntityDamageByEntityEvent d ? attacker(d.getDamager()) : null;
+    if (q == null) {
+      UUID source = hazardSource(p, e, r);
+      if (source != null) {
+        Player attributed = Bukkit.getPlayer(source);
+        if (attributed == null
+            || !fighting(attributed)
+            || s(attributed).room != r
+            || ally(p, attributed, r)) {
+          e.setCancelled(true);
+          return;
+        }
+      }
+    }
     if (q != null) {
       if (!fighting(q) || s(q).room != r || ally(p, q, r) || r.ffa() && safe(q.getLocation())) {
         e.setCancelled(true);
@@ -1802,9 +2076,15 @@ public final class DarkCore extends JavaPlugin implements Listener {
     if (!fighting(p)) return;
     Room r = s(p).room;
     Player q = p.getKiller();
-    if (q != null && q != p && fighting(q) && s(q).room == r) kill(q, p, r);
+    if (q != null && q != p && fighting(q) && s(q).room == r && !ally(p, q, r)) {
+      announce(q, p, r);
+      kill(q, p, r);
+    }
     if (!r.ffa()) eliminate(p);
-    else if (r.mode.equals("private") && rank(p) == 0) depart(p, false);
+    else if (r.mode.equals("private") && rank(p) == 0) {
+      Player host = s(p).inviter == null ? null : Bukkit.getPlayer(s(p).inviter);
+      if (host == null || s(host) == null || s(host).room != r || rank(host) == 0) depart(p, false);
+    }
   }
 
   @EventHandler
@@ -1838,7 +2118,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
     Player p = e.getPlayer();
     Session a = s(p);
     if (a == null || !e.hasChangedPosition()) return;
-    if (a.state == State.COUNTDOWN || a.frozen) {
+    if (a.state == State.COUNTDOWN || a.frozen || locked(p)) {
       e.setCancelled(true);
       return;
     }
@@ -1847,7 +2127,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
     if (a.state == State.LOBBY && e.hasChangedBlock() && db.num(key(p, "Trail"), -1) >= 0)
       p.getWorld().spawnParticle(effect(p, "Trail"), p.getLocation(), 2);
     if (a.room != null && a.state != State.QUEUE) {
-      if (outside(e.getTo(), a.room.t)) {
+      if (beyond(a.room, e.getTo())) {
         e.setCancelled(true);
         return;
       }
@@ -1867,7 +2147,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
     if (a == null) return;
     if (a.room == null
         || a.room.w != e.getTo().getWorld()
-        || outside(e.getTo(), a.room.t)
+        || beyond(a.room, e.getTo())
         || a.room.ffa() && safe(e.getTo()) && tagged(p)) e.setCancelled(true);
     cancelExit(p);
   }
@@ -1882,6 +2162,10 @@ public final class DarkCore extends JavaPlugin implements Listener {
   void leave(Player p) {
     Session a = s(p);
     if (a.state == State.EDITOR) {
+      if (!a.capture.isEmpty()) {
+        home(p);
+        return;
+      }
       editorMenu(p);
       return;
     }
@@ -1910,11 +2194,18 @@ public final class DarkCore extends JavaPlugin implements Listener {
       for (Player p : List.copyOf(sessions.keySet())) p.kickPlayer("Storage unavailable");
       return;
     }
+    for (Room queued : List.copyOf(rooms)) if (queued.waiting && capacity()) begin(queued);
     pair();
     for (var entry : List.copyOf(offers.entrySet()))
       if (entry.getValue().until < now() && offers.remove(entry.getKey(), entry.getValue()))
         entry.getValue().reject.run();
     for (Room r : List.copyOf(rooms)) {
+      if (r.mode.equals("party") && r.active && r.swapAt > 0) {
+        int secs = (int) Math.ceil((r.swapAt - now()) / 1000.0);
+        if (secs == 60 || secs == 10 || secs == 3)
+          r.teams.keySet().forEach(p -> tell(p, "Reset in " + secs + "s"));
+        if (secs <= 0) reset(r);
+      }
       int left = (int) Math.ceil((r.timer - now()) / 1000.0);
       if (r.ffa()) {
         if (r.w == null || r.timer == Long.MAX_VALUE) continue;
@@ -1924,6 +2215,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
       } else if (!r.active && r.timer != Long.MAX_VALUE) {
         if (left <= 0) {
           r.active = true;
+          r.swapAt = now() + resetTime(r);
           r.timer = now() + getConfig().getInt("match-seconds") * 1000L;
         }
         for (Player p : r.alive) {
@@ -1938,6 +2230,12 @@ public final class DarkCore extends JavaPlugin implements Listener {
     for (Player p : List.copyOf(sessions.keySet())) {
       Session a = s(p);
       if (a == null) continue;
+      if (locked(p)) {
+        a.frozen = true;
+        if (!p.getOpenInventory().getTopInventory().equals(a.gui)) pin(p);
+        continue;
+      }
+      if (p.getFireTicks() <= 0) a.fireOwner = null;
       if (a.exit != 0 && a.exit <= now()) {
         a.exit = 0;
         if (!tagged(p)) {
@@ -2076,10 +2374,9 @@ public final class DarkCore extends JavaPlugin implements Listener {
         () -> {
           List<String> list =
               db.data.keySet().stream()
-                  .filter(id -> id.endsWith("/name"))
+                  .filter(id -> id.endsWith("/name") && id.length() == 41)
                   .map(id -> id.substring(0, id.length() - 4))
                   .sorted(Comparator.comparingDouble((String id) -> score(id + span, k)).reversed())
-                  .limit(21)
                   .map(
                       id ->
                           db.get(id + "name")
@@ -2089,13 +2386,21 @@ public final class DarkCore extends JavaPlugin implements Listener {
           later(
               1,
               () -> {
-                if (s(p) != null && s(p).gui == page) {
-                  int i = 0;
-                  for (String entry : list)
-                    page.setItem(slot(i++), icon(Material.GOLD_INGOT, entry));
-                }
+                if (free(p) && s(p).gui == page && p.getOpenInventory().getTopInventory() == page)
+                  scorePage(p, range + " • " + k, list, 0);
               });
         });
+  }
+
+  void scorePage(Player p, String title, List<String> rows, int offset) {
+    menu(p, title);
+    for (int n = offset; n < Math.min(rows.size(), offset + 21); n++)
+      s(p).gui
+          .setItem(slot(n - offset), icon(Material.GOLD_INGOT, "#" + (n + 1) + " " + rows.get(n)));
+    if (offset > 0)
+      button(p, 47, Material.ARROW, "Previous", () -> scorePage(p, title, rows, offset - 21));
+    if (offset + 21 < rows.size())
+      button(p, 51, Material.ARROW, "Next", () -> scorePage(p, title, rows, offset + 21));
   }
 
   void settings(Player p) {
@@ -2249,6 +2554,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
       npc(15, i * 4 - 6, ranks[i] + " %darkpvp_viewer%", p -> rankMenu(p, j));
     }
     npc(0, -15, "Leaderboards", this::boards);
+    for (int i = 0; i < 3; i++) npc((i - 1) * 5, -19, "#" + (i + 1) + " Open", this::boards);
     holograms();
     hub.spawn(
         lobby.at(hub, 0, 18).add(0, 4, 0),
@@ -2302,16 +2608,26 @@ public final class DarkCore extends JavaPlugin implements Listener {
       if (enable) {
         for (Room r : List.copyOf(rooms)) finish(r, null);
         for (Player q : List.copyOf(sessions.keySet()))
-          if (role(q) == 0) q.kickPlayer("Maintenance • Please check back soon.");
+          if (staffLevel(q) == 0) q.kickPlayer("Maintenance • Please check back soon.");
       }
       return;
     }
     if (cmd.equals("dadmin")) {
+      if (args.length >= 3 && Set.of("clone", "corners").contains(args[0])) {
+        mapAdmin(p, args);
+        return;
+      }
+      if (args.length == 3 && args[0].equals("rename")) {
+        renameClan(p, args[1], args[2]);
+        return;
+      }
       if (args.length > 0 && args[0].equals("war")) {
         adminWar(p, args);
         return;
       }
       menu(p, "Administration");
+      button(p, 42, Material.SHIELD, "Staff tools", () -> staffPanel(p));
+      button(p, 41, Material.CHEST, "Capture official kit", () -> choose(p, k -> edit(p, k, true)));
       button(
           p,
           39,
@@ -2432,13 +2748,17 @@ public final class DarkCore extends JavaPlugin implements Listener {
     String id =
         q == null
             ? db.data.entrySet().stream()
-                .filter(e -> e.getKey().endsWith("/name") && e.getValue().equalsIgnoreCase(args[0]))
+                .filter(
+                    e ->
+                        e.getKey().endsWith("/name")
+                            && e.getKey().length() == 41
+                            && e.getValue().equalsIgnoreCase(args[0]))
                 .map(e -> e.getKey().split("/")[0])
                 .findFirst()
                 .orElse("")
             : q.getUniqueId().toString();
     if (id.isEmpty()
-        || q != null && role(q) >= level
+        || q != null && staffLevel(q) >= level
         || q == null && !Set.of("history", "unban", "unmute").contains(cmd)) {
       tell(p, "Unavailable target.");
       return;
@@ -2461,7 +2781,11 @@ public final class DarkCore extends JavaPlugin implements Listener {
     }
     if (cmd.equals("ban") || cmd.equals("mute")) {
       long time = args.length < 3 ? 0 : Rules.duration(args[1], level, cmd.equals("ban"));
-      if (time == 0 || punished(q, cmd)) {
+      if (time == 0
+          || time
+              > Long.parseLong(
+                  db.data.getOrDefault("cap/" + level + "/" + cmd, "" + Long.MAX_VALUE))
+          || punished(q, cmd)) {
         tell(p, "Use /" + cmd + " player time reason. Check duration or active penalty.");
         return;
       }
@@ -2485,6 +2809,10 @@ public final class DarkCore extends JavaPlugin implements Listener {
       e.setCancelled(true);
       return;
     }
+    if (locked(p)) {
+      e.setCancelled(true);
+      return;
+    }
     String[] parts = e.getMessage().substring(1).strip().split("\\s+");
     String cmd = parts[0].toLowerCase(Locale.ROOT);
     if (cmd.startsWith("darkcore:")) cmd = cmd.substring(9);
@@ -2505,6 +2833,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
         () -> {
           Session a = s(p);
           if (a == null) return;
+          if (locked(p)) return;
           if (!a.input.isEmpty()) {
             String input = a.input;
             a.input = "";
@@ -2522,7 +2851,8 @@ public final class DarkCore extends JavaPlugin implements Listener {
             return;
           }
           Bukkit.broadcastMessage(
-              "§5"
+              tag(p)
+                  + "§5"
                   + ranks[rank(p)]
                   + " §f"
                   + p.getName()
@@ -2541,7 +2871,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
         if (args[0].equals("on")) {
           for (Room r : List.copyOf(rooms)) finish(r, null);
           for (Player q : List.copyOf(sessions.keySet()))
-            if (role(q) == 0) q.kickPlayer("Maintenance • Please check back soon.");
+            if (staffLevel(q) == 0) q.kickPlayer("Maintenance • Please check back soon.");
         }
       }
       sender.sendMessage(db.get("maintenance"));
@@ -2552,6 +2882,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
   void run(Player p, String cmd, String[] args) {
     Session a = s(p);
     if (a == null) return;
+    if (locked(p)) return;
     String first = args.length > 0 ? args[0] : "";
     Player q = first.isEmpty() ? null : Bukkit.getPlayerExact(first);
     if (cmd.equals("report")) {
@@ -2629,15 +2960,24 @@ public final class DarkCore extends JavaPlugin implements Listener {
         if (args.length == 0 || rank(p) == 0) ffaMenu(p, true);
         else {
           Player guest = Bukkit.getPlayerExact(args[args.length - 1]);
-          choose(
+          List<String> privateKits = new ArrayList<>(kits.base.keySet());
+          privateKits.add("Sand");
+          select(
               p,
+              "Choose private kit",
+              privateKits,
               k ->
                   invite(
                       p,
                       guest,
                       "Private " + k,
                       "Private",
-                      () -> enter(guest, true, new ArrayList<>(kits.base.keySet()).indexOf(k), k)));
+                      () -> {
+                        if (rank(p) > 0) {
+                          s(guest).inviter = p.getUniqueId();
+                          enter(guest, true, privateKits.indexOf(k), k);
+                        }
+                      }));
         }
       }
       case "settings" -> settings(p);
@@ -2671,6 +3011,12 @@ public final class DarkCore extends JavaPlugin implements Listener {
   }
 
   void check() {
+    if (!sessions.isEmpty()) {
+      getLogger().warning("Run diagnostics only on an empty server.");
+      return;
+    }
+    Rules.require(StaffAuth.code("12345678901234567890".getBytes(), 1).equals("287082"));
+    getLogger().info("TOTP vector PASS");
     Rules.require(
         Alerts.valid("https://discord.com/api/webhooks/123/abc_DEF")
             && !Alerts.valid("https://discord.com.example.org/api/webhooks/123/abc"));
@@ -2680,8 +3026,16 @@ public final class DarkCore extends JavaPlugin implements Listener {
           String layout = kits.encode(k, v);
           Rules.require(Arrays.equals(v, kits.load(k, layout)));
         });
+    ItemStack[] changed = kits.load("Sword", "DIAMOND_SWORD@7,DIRT@8");
     Rules.require(
-        npcs.size() == 13
+        changed[7].getType() == Material.DIAMOND_SWORD
+            && changed[8] == null
+            && kits.encode("Sword", changed) != null);
+    Rules.require(
+        ItemStack.deserializeItemsFromBytes(ItemStack.serializeItemsAsBytes(changed)).length == 41);
+    getLogger().info("KIT MIGRATION AND CAPTURE PASS");
+    Rules.require(
+        npcs.size() == 16
             && Boolean.FALSE.equals(hub.getGameRuleValue(GameRules.ADVANCE_TIME))
             && Boolean.TRUE.equals(hub.getGameRuleValue(GameRules.IMMEDIATE_RESPAWN)));
     prepare(
@@ -2691,6 +3045,9 @@ public final class DarkCore extends JavaPlugin implements Listener {
           retire(w);
         },
         () -> getLogger().severe("ASYNC FAILED"));
+    Rules.require(hub.getBlockAt(3, 64, 8).getType() == Material.OCHRE_FROGLIGHT);
+    Rules.require(hub.getBlockAt(27, 78, 0).getType() == Material.GILDED_BLACKSTONE);
+    getLogger().info("ANVIL LOBBY DECORATION PASS");
     World w = create(template("UHC", 0, false));
     Rules.require(
         w.getBlockAt(0, 30, 0).getType() == Material.BEDROCK
@@ -2731,11 +3088,9 @@ public final class DarkCore extends JavaPlugin implements Listener {
         });
     getLogger()
         .info(
-            "DARKCHECK PASS • 17 kits, 190 snapshots, 13 NPCs, CombatCore, floor, walls, ceiling,"
+            "DARKCHECK PASS • 17 kits, 190 snapshots, 16 NPCs, CombatCore, floor, walls, ceiling,"
                 + " isolated UHC reset");
   }
-
-  final Map<String, Long> warCooldown = new HashMap<>();
 
   void adminWar(Player admin, String[] args) {
     if (role(admin) < 3 || args.length != 3) return;
@@ -2760,7 +3115,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
                           Set<Player> accepted = new HashSet<>();
                           long end = now() + 30000;
                           String label =
-                              ca + " vs " + cb + " • " + k + " • " + Terrain.maps[i] + " BO" + n;
+                              ca + " vs " + cb + " • " + k + " • " + title(i) + " BO" + n;
                           Runnable cancel =
                               () -> {
                                 for (Player q : list) {
@@ -2867,39 +3222,89 @@ public final class DarkCore extends JavaPlugin implements Listener {
   }
 
   void holograms() {
-    for (int i = 0; i < 3; i++) {
+    List<String> boards =
+        new ArrayList<>(
+            List.of(
+                "Kills",
+                "Wins",
+                "Kill Streak",
+                "Deaths",
+                "Win Streak",
+                "KDR",
+                "Clan kills",
+                "War wins",
+                "War rate"));
+    kits.base.keySet().forEach(k -> boards.add("ELO " + k));
+    for (int i = 0; i < boards.size(); i++) {
       int index = i;
       TextDisplay display =
           hub.spawn(
-              lobby.at(hub, (i - 1) * 6, -20).add(0, 3, 0),
+              lobby.at(hub, (i % 9 - 4) * 5, -22 + i / 9 * 5).add(0, 5, 0),
               TextDisplay.class,
               d -> {
                 d.setBillboard(Display.Billboard.CENTER);
                 d.setPersistent(false);
               });
-      String field = List.of("Kills", "Wins", "Kill Streak").get(i);
+      String field = boards.get(i);
       Bukkit.getScheduler()
           .runTaskTimerAsynchronously(
               this,
               () -> {
-                List<String> top =
-                    db.data.keySet().stream()
-                        .filter(id -> id.endsWith("/name"))
-                        .map(id -> id.substring(0, id.length() - 4))
+                boolean clanBoard = field.equals("Clan kills") || field.startsWith("War ");
+                Map<String, Double> scores = new HashMap<>();
+                if (clanBoard) {
+                  db.data.forEach(
+                      (k, v) -> {
+                        if (k.endsWith("/clan") && !v.isBlank())
+                          scores.merge(
+                              v,
+                              (double) db.num(k.substring(0, k.length() - 5) + "Kills", 0),
+                              Double::sum);
+                      });
+                  if (field.startsWith("War "))
+                    scores.replaceAll(
+                        (c, n) ->
+                            field.equals("War wins")
+                                ? (double) db.num("warwins/" + c, 0)
+                                : 100.0
+                                    * db.num("warwins/" + c, 0)
+                                    / Math.max(1, db.num("wars/" + c, 0)));
+                } else
+                  db.data.forEach(
+                      (k, v) -> {
+                        if (k.endsWith("/name") && k.length() == 41)
+                          scores.put(v, score(k.substring(0, k.length() - 4), field));
+                      });
+                var top =
+                    scores.keySet().stream()
                         .sorted(
-                            Comparator.comparingDouble((String id) -> score(id, field)).reversed())
+                            Comparator.comparingDouble((String id) -> scores.get(id))
+                                .reversed()
+                                .thenComparing(String::compareTo))
                         .limit(3)
                         .toList();
                 StringBuilder lines = new StringBuilder("§5§l" + field);
                 for (String id : top)
                   lines
                       .append("\n§f")
-                      .append(db.get(id + "name"))
+                      .append(id)
                       .append(" §d")
-                      .append((int) score(id, field));
+                      .append(String.format(Locale.ROOT, "%.2f", scores.get(id)));
                 later(
                     1,
                     () -> {
+                      if (index == 0 && npcs.size() >= 16)
+                        for (int place = 0; place < 3; place++) {
+                          String champion = place < top.size() ? top.get(place) : "";
+                          Npc statue = npcs.get(13 + place);
+                          String caption =
+                              "#" + (place + 1) + " " + (champion.isEmpty() ? "Open" : champion);
+                          if (!statue.getData().getDisplayName().equals(caption)) {
+                            statue.getData().setDisplayName(caption).setMirrorSkin(false);
+                            if (!champion.isEmpty()) statue.getData().setSkin(champion);
+                            statue.updateForAll();
+                          }
+                        }
                       if (display.isValid() && !lines.toString().equals(display.getText()))
                         display.setText(lines.toString());
                     });
@@ -2913,11 +3318,44 @@ public final class DarkCore extends JavaPlugin implements Listener {
     select(
         p,
         "Duel maps",
-        List.of(Terrain.maps),
+        new ArrayList<>(catalog().keySet()),
         name -> {
-          int id = List.of(Terrain.maps).indexOf(name);
+          int id = catalog().get(name);
           String path = "map/" + id + "/";
           menu(p, name);
+          button(
+              p,
+              29,
+              Material.MAP,
+              "Create from this map",
+              () -> prompt(p, "New map name", "dadmin clone " + id + " "));
+          button(
+              p,
+              31,
+              Material.COMPASS,
+              "Edit corners",
+              () -> prompt(p, "minX minZ maxX maxZ", "dadmin corners " + id + " "));
+          if (id >= 10)
+            button(
+                p,
+                33,
+                Material.TNT,
+                "Delete copy",
+                () ->
+                    select(
+                        p,
+                        "Confirm deletion",
+                        List.of("Delete " + name),
+                        x -> {
+                          if (role(p) < 3
+                              || rooms.stream().anyMatch(r -> !r.ffa() && r.design == id)) {
+                            tell(p, "Map in use.");
+                            return;
+                          }
+                          db.put(path + "name", "");
+                          audit(p, "deleted map " + id);
+                          arenaPanel(p);
+                        }));
           button(
               p,
               11,
@@ -2963,7 +3401,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
                         a.state = State.QUEUE;
                         p.closeInventory();
                         prepare(
-                            template(k, id, false),
+                            template(k, baseDesign(id), false),
                             w -> {
                               if (s(p) != a
                                   || a.state != State.QUEUE
@@ -2987,12 +3425,28 @@ public final class DarkCore extends JavaPlugin implements Listener {
   }
 
   boolean allowed(int i, String k) {
-    return !"true".equals(db.get("map/" + i + "/disabled"))
+    return i >= 0
+        && !title(i).isEmpty()
+        && !"true".equals(db.get("map/" + i + "/disabled"))
         && !"true".equals(db.get("map/" + i + "/disabled/" + k));
   }
 
   void cosmetics(Player p) {
     menu(p, "Cosmetics");
+    button(
+        p,
+        48,
+        Material.WRITABLE_BOOK,
+        "Death messages",
+        () ->
+            select(
+                p,
+                "Death messages",
+                messages.subList(0, new int[] {1, 5, 15, 20}[rank(p)]),
+                m -> {
+                  db.put(key(p, "Death"), messages.indexOf(m));
+                  p.closeInventory();
+                }));
     int limit = new int[] {1, 5, 15, 20}[rank(p)];
     for (int i = 0; i < particles.size(); i++) {
       int index = i;
@@ -3112,6 +3566,15 @@ public final class DarkCore extends JavaPlugin implements Listener {
 
   @EventHandler
   public void flow(BlockFromToEvent e) {
+    for (Room r : rooms)
+      if (r.w == e.getBlock().getWorld()) {
+        if (beyond(r, e.getToBlock().getLocation())) {
+          e.setCancelled(true);
+          return;
+        }
+        UUID owner = sourceAt(r, e.getBlock().getLocation());
+        if (owner != null) r.sources.put(e.getToBlock().getLocation(), owner);
+      }
     if (safe(e.getToBlock().getLocation())
         && rooms.stream().anyMatch(r -> r.ffa() && r.w == e.getBlock().getWorld()))
       e.setCancelled(true);
@@ -3221,7 +3684,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
       Result report =
           new Result(
               r.kit,
-              Terrain.maps[r.t.design],
+              title(r.design),
               2 * r.roundTarget - 1,
               q.getName(),
               items,
@@ -3250,7 +3713,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
                 Map.of(p, 0, q, 1),
                 "duel",
                 r.kit,
-                List.of(Terrain.maps).indexOf(r.map),
+                catalog().getOrDefault(r.map, -1),
                 r.rounds,
                 false);
         });
@@ -3309,5 +3772,419 @@ public final class DarkCore extends JavaPlugin implements Listener {
             getLogger().severe("Configuration save failed");
           }
         });
+  }
+
+  final StaffAuth auth = new StaffAuth();
+
+  boolean locked(Player p) {
+    return s(p) != null && staffLevel(p) > 0 && !s(p).verified;
+  }
+
+  void pin(Player p) {
+    Session a = s(p);
+    if (!auth.keys.containsKey(p.getUniqueId())) {
+      p.kickPlayer("Staff MFA enrollment required. Contact the owner.");
+      return;
+    }
+    menu(p, "Staff MFA • " + "●".repeat(a.pin.length()) + "○".repeat(6 - a.pin.length()));
+    for (int i = 0; i <= 9; i++) {
+      String digit = "" + i;
+      button(
+          p,
+          i == 0 ? 40 : 12 + (i - 1) % 3 + 9 * ((i - 1) / 3),
+          Material.AMETHYST_SHARD,
+          digit,
+          () -> {
+            if (!locked(p)) return;
+            a.pin += digit;
+            if (a.pin.length() < 6) {
+              pin(p);
+              return;
+            }
+            boolean ok = auth.accept(p.getUniqueId(), a.pin, db, now());
+            a.pin = "";
+            if (!ok) {
+              p.kickPlayer("MFA rejected or temporarily locked.");
+              return;
+            }
+            a.verified = true;
+            a.frozen = false;
+            a.gui = null;
+            home(p);
+            audit(p, "MFA verified");
+          });
+    }
+    button(
+        p,
+        49,
+        Material.REDSTONE,
+        "Clear",
+        () -> {
+          a.pin = "";
+          pin(p);
+        });
+  }
+
+  void staffPanel(Player p) {
+    if (role(p) < 3) return;
+    menu(p, "Staff tools");
+    button(
+        p,
+        11,
+        Material.PLAYER_HEAD,
+        "Manage staff",
+        () ->
+            select(
+                p,
+                "Select player",
+                sessions.keySet().stream()
+                    .filter(q -> q != p && staffLevel(q) < role(p))
+                    .map(Player::getName)
+                    .toList(),
+                name -> {
+                  Player q = Bukkit.getPlayerExact(name);
+                  if (q == null) return;
+                  select(
+                      p,
+                      "Staff group",
+                      Arrays.asList(roles).subList(1, role(p)),
+                      group -> {
+                        if (role(p) < 3
+                            || staffLevel(q) >= role(p)
+                            || List.of(roles).indexOf(group) >= role(p)) return;
+                        boolean revoke = q.hasPermission("darkpvp.staff." + group);
+                        if (!revoke && !auth.keys.containsKey(q.getUniqueId())) {
+                          tell(p, "Enroll this UUID for MFA first.");
+                          return;
+                        }
+                        String operation = revoke ? "remove" : "add";
+                        select(
+                            p,
+                            "Confirm",
+                            List.of(operation + " " + group + " • " + q.getName()),
+                            x -> {
+                              if (!q.isOnline()
+                                  || role(p) < 3
+                                  || staffLevel(q) >= role(p)
+                                  || List.of(roles).indexOf(group) >= role(p)) return;
+                              Bukkit.dispatchCommand(
+                                  Bukkit.getConsoleSender(),
+                                  "lp user "
+                                      + q.getUniqueId()
+                                      + " parent "
+                                      + operation
+                                      + " "
+                                      + group);
+                              audit(p, operation + " " + group + " " + q.getUniqueId());
+                              q.kickPlayer("Staff permissions changed. Please reconnect.");
+                              p.closeInventory();
+                            });
+                      });
+                }));
+    button(
+        p,
+        13,
+        Material.CLOCK,
+        "Punishment limits",
+        () ->
+            select(
+                p,
+                "Role",
+                List.of("helper", "mod", "admin", "owner"),
+                group -> {
+                  int tier = List.of(roles).indexOf(group);
+                  select(
+                      p,
+                      "Penalty",
+                      tier == 1 ? List.of("mute") : List.of("ban", "mute"),
+                      kind -> {
+                        List<String> times =
+                            List.of("15m", "1h", "6h", "12h", "1d", "3d", "1w", "2w", "1mo", "2mo")
+                                .stream()
+                                .filter(t -> Rules.duration(t, tier, kind.equals("ban")) > 0)
+                                .toList();
+                        select(
+                            p,
+                            "Maximum",
+                            times,
+                            duration -> {
+                              if (role(p) < 3) return;
+                              db.put(
+                                  "cap/" + tier + "/" + kind,
+                                  Rules.duration(duration, tier, kind.equals("ban")));
+                              audit(p, group + " " + kind + " limit " + duration);
+                              p.closeInventory();
+                            });
+                      });
+                }));
+    button(
+        p,
+        15,
+        Material.NAME_TAG,
+        "Rename clan",
+        () -> prompt(p, "Old and new clan names", "dadmin rename "));
+  }
+
+  String title(int id) {
+    return id < 10 ? Terrain.maps[id] : db.get("map/" + id + "/name");
+  }
+
+  int baseDesign(int id) {
+    return id < 10 ? id : db.num("map/" + id + "/source", 0);
+  }
+
+  Map<String, Integer> catalog() {
+    Map<String, Integer> result = new LinkedHashMap<>();
+    for (int i = 0; i < db.num("mapCount", 10); i++)
+      if (!title(i).isBlank()) result.put(title(i), i);
+    return result;
+  }
+
+  void mapAdmin(Player p, String[] args) {
+    try {
+      int id = Integer.parseInt(args[1]);
+      String path = "map/" + id + "/";
+      if (id < 0 || id >= db.num("mapCount", 10) || title(id).isEmpty())
+        throw new IllegalArgumentException();
+      if (args[0].equals("clone")) {
+        String name = String.join(" ", Arrays.copyOfRange(args, 2, args.length));
+        if (!name.matches("[a-zA-Z0-9][a-zA-Z0-9 ]{1,23}")
+            || name.equalsIgnoreCase("Random")
+            || catalog().keySet().stream().anyMatch(name::equalsIgnoreCase))
+          throw new IllegalArgumentException();
+        int next = db.num("mapCount", 10);
+        String dest = "map/" + next + "/";
+        Map<String, String> changes = new HashMap<>();
+        db.data.forEach(
+            (k, v) -> {
+              if (k.startsWith(path)) changes.put(dest + k.substring(path.length()), v);
+            });
+        changes.put(dest + "name", name);
+        changes.put(dest + "source", "" + baseDesign(id));
+        changes.put("mapCount", "" + (next + 1));
+        db.batch(changes);
+      } else {
+        if (args.length != 6) throw new IllegalArgumentException();
+        int x = Integer.parseInt(args[2]),
+            z = Integer.parseInt(args[3]),
+            X = Integer.parseInt(args[4]),
+            Z = Integer.parseInt(args[5]);
+        if (x > -8 || z > -8 || X < 8 || Z < 8 || Math.min(x, z) < -63 || Math.max(X, Z) > 63)
+          throw new IllegalArgumentException();
+        db.batch(
+            Map.of(
+                path + "minX",
+                "" + x,
+                path + "minZ",
+                "" + z,
+                path + "maxX",
+                "" + X,
+                path + "maxZ",
+                "" + Z));
+      }
+      audit(p, String.join(" ", args));
+      arenaPanel(p);
+    } catch (IllegalArgumentException err) {
+      tell(p, "Choose a unique name or corners enclosing the central 17×17 area, within ±63.");
+    }
+  }
+
+  void border(Room r) {
+    String path = "map/" + r.design + "/";
+    int lim = r.t.r - 1;
+    r.x1 = Math.max(-lim, db.num(path + "minX", -lim));
+    r.z1 = Math.max(-lim, db.num(path + "minZ", -lim));
+    r.x2 = Math.min(lim, db.num(path + "maxX", lim));
+    r.z2 = Math.min(lim, db.num(path + "maxZ", lim));
+  }
+
+  boolean beyond(Room r, Location loc) {
+    return outside(loc, r.t)
+        || !r.ffa()
+            && (loc.getBlockX() < r.x1
+                || loc.getBlockX() > r.x2
+                || loc.getBlockZ() < r.z1
+                || loc.getBlockZ() > r.z2);
+  }
+
+  void renameClan(Player p, String old, String name) {
+    old = old.toLowerCase(Locale.ROOT);
+    name = name.toLowerCase(Locale.ROOT);
+    if (!name.matches("[a-z0-9_]{3,14}")
+        || db.get("leader/" + old).isEmpty()
+        || !db.get("leader/" + name).isEmpty()
+        || lockedClan(old)) return;
+    Map<String, String> updates = new HashMap<>();
+    for (String id : members(old)) {
+      updates.put(id + "/clan", name);
+      if (db.get(id + "/officer").equals(old)) updates.put(id + "/officer", name);
+    }
+    for (String field : List.of("leader/", "tag/", "warwins/", "wars/")) {
+      String value = db.get(field + old);
+      if (!value.isEmpty()) {
+        updates.put(field + name, value);
+        updates.put(field + old, field.startsWith("war") ? "0" : "");
+      }
+    }
+    for (String k : db.data.keySet())
+      if (k.startsWith("war-cooldown/")) {
+        List<String> pair = new ArrayList<>(List.of(k.substring(13).split(":")));
+        if (pair.remove(old)) {
+          pair.add(name);
+          Collections.sort(pair);
+          updates.put("war-cooldown/" + String.join(":", pair), db.get(k));
+        }
+      }
+    db.batch(updates);
+    audit(p, "rename " + old + " " + name);
+  }
+
+  String tag(Player p) {
+    String c = clan(p);
+    if (c.isEmpty()) return "";
+    String label = db.get("tag/" + c);
+    return "§8[§d" + (label.isBlank() ? c : label) + "§8] ";
+  }
+
+  void roster(Player p) {
+    if (!leader(p) || lockedClan(clan(p))) return;
+    menu(p, "War roster • leader included");
+    int i = 0;
+    for (String id : members(clan(p))) {
+      boolean selected = !db.get(id + "/bench").equals("yes");
+      button(
+          p,
+          slot(i++),
+          selected ? Material.LIME_DYE : Material.GRAY_DYE,
+          db.get(id + "/name"),
+          () -> {
+            if (leader(p)
+                && !lockedClan(clan(p))
+                && !id.equals(p.getUniqueId().toString())
+                && clan(p).equals(db.get(id + "/clan")))
+              db.put(id + "/bench", selected ? "yes" : "no");
+            roster(p);
+          },
+          selected ? "Fighting if online" : "Reserve");
+    }
+  }
+
+  final Map<UUID, UUID> ordnance = new HashMap<>();
+
+  UUID sourceAt(Room room, Location l) {
+    if (l == null || room.w != l.getWorld()) return null;
+    return room.sources.get(l.getBlock().getLocation());
+  }
+
+  UUID hazardSource(Player victim, EntityDamageEvent event, Room r) {
+    Entity direct = event.getDamageSource().getDirectEntity();
+    if (direct != null && ordnance.containsKey(direct.getUniqueId()))
+      return ordnance.get(direct.getUniqueId());
+    UUID id = sourceAt(r, event.getDamageSource().getDamageLocation());
+    if (id != null) return id;
+    if (event instanceof EntityDamageByBlockEvent b && b.getDamager() != null) {
+      id = sourceAt(r, b.getDamager().getLocation());
+      if (id != null) return id;
+    }
+    switch (event.getCause()) {
+      case FIRE_TICK:
+        return s(victim).fireOwner;
+      case FIRE:
+      case LAVA:
+      case HOT_FLOOR:
+        for (int y = 1; y >= -1; y--) {
+          Location pos = victim.getLocation().add(0, y, 0);
+          id = sourceAt(r, pos);
+          if (id != null) {
+            s(victim).fireOwner = id;
+            return id;
+          }
+        }
+        break;
+      default:
+        break;
+    }
+    return null;
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void placement(EntityPlaceEvent e) {
+    Player p = e.getPlayer();
+    if (p == null || !fighting(p)) return;
+    UUID id = e.getEntity().getUniqueId();
+    ordnance.put(id, p.getUniqueId());
+    s(p).room.placed.add(id);
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void ignite(BlockIgniteEvent e) {
+    Player p = e.getPlayer();
+    if (p != null && fighting(p))
+      s(p).room.sources.put(e.getBlock().getLocation(), p.getUniqueId());
+  }
+
+  @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+  public void burn(EntityCombustByEntityEvent e) {
+    if (e.getEntity() instanceof Player q && fighting(q)) {
+      Player p = attacker(e.getCombuster());
+      if (p == null) return;
+      if (!fighting(p) || s(p).room != s(q).room || ally(p, q, s(q).room)) {
+        e.setCancelled(true);
+        return;
+      }
+      s(q).fireOwner = p.getUniqueId();
+    }
+  }
+
+  @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+  public void crystal(EntityDamageByEntityEvent e) {
+    if (e.getEntity() instanceof EnderCrystal) {
+      Player p = attacker(e.getDamager());
+      if (p != null && fighting(p)) {
+        UUID id = e.getEntity().getUniqueId();
+        ordnance.put(id, p.getUniqueId());
+        s(p).room.placed.add(id);
+      }
+    }
+  }
+
+  void clearHazards(Room r) {
+    r.placed.forEach(ordnance::remove);
+    r.placed.clear();
+    r.sources.clear();
+  }
+
+  static final List<String> messages =
+      List.of(
+          "defeated",
+          "outplayed",
+          "overcame",
+          "bested",
+          "caught",
+          "held off",
+          "surprised",
+          "outlasted",
+          "challenged and beat",
+          "edged past",
+          "unseated",
+          "took down",
+          "knocked out",
+          "prevailed over",
+          "disarmed",
+          "routed",
+          "triumphed over",
+          "stopped",
+          "dethroned",
+          "claimed victory against");
+
+  void announce(Player q, Player p, Room r) {
+    int limit = new int[] {1, 5, 15, 20}[rank(q)];
+    String line =
+        q.getName()
+            + " §7"
+            + messages.get(Math.clamp(db.num(key(q, "Death"), 0), 0, limit - 1))
+            + " §f"
+            + p.getName();
+    for (Player viewer : r.w.getPlayers()) tell(viewer, line);
   }
 }

@@ -8,6 +8,18 @@ Note: Recompile with -Xlint:deprecation for details.
 > Task :classes
 > Task :jar
 > Task :assemble
+> Task :compileChecksJava
+> Task :processChecksResources NO-SOURCE
+> Task :checksClasses
+
+> Task :offlineChecks
+SLF4J(W): No SLF4J providers were found.
+SLF4J(W): Defaulting to no-operation (NOP) logger implementation
+SLF4J(W): See https://www.slf4j.org/codes.html#noProviders for further details.
+PASS MFA valid, missing enrollment, replay, lockout, recovery
+100 synthetic profiles and 1700 ratings committed in 147 ms
+PASS persistence, maintenance, MFA replay after reboot, war cooldown, unavailable database rejection
+
 > Task :compileTestJava NO-SOURCE
 > Task :processTestResources NO-SOURCE
 > Task :testClasses UP-TO-DATE
@@ -21,5 +33,5 @@ Moderation, layout and rating checks passed
 
 [Incubating] Problems report is available at: file:///workspace/DarkPvP/build/reports/problems/problems-report.html
 
-BUILD SUCCESSFUL in 2s
-5 actionable tasks: 5 executed
+BUILD SUCCESSFUL in 3s
+7 actionable tasks: 7 executed

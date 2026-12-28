@@ -108,3 +108,9 @@ barcolors:
     - BLUE
     - GREEN
     - YELLOW
+DarkCrown:
+  change-interval: 600
+  texts:
+    - '&5&lBaadshah &f'
+    - '&d&lBaadshah &f'
+    - '&c&lBaadshah &f'

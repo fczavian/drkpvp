@@ -28,3 +28,7 @@ proxy/plugins/*
 !proxy/plugins/veloauth/
 proxy/plugins/veloauth/*
 !proxy/plugins/veloauth/config.yml
+
+!server/worlds/
+!server/worlds.sha256
+server/plugins/DarkCore/staff-keys/
