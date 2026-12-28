@@ -1,8 +1,8 @@
-# Dark PvP • 0.4.0 private release
+# Dark PvP • 0.4.1 private release
 
-Download the complete [test release](https://github.com/fczavian/drkpvp/releases/tag/v0.4.0-test). Read [installation](README.md), [world files](MAPS.md), [staff enrollment](RANK_PERMISSIONS.md) and [player acceptance](TESTS.md). Keep the server private. No real account, external webhook or storefront was used.
+Download the complete [test release](https://github.com/fczavian/drkpvp/releases/tag/v0.4.1-test). Read [installation](README.md), [world files](MAPS.md), [staff enrollment](RANK_PERMISSIONS.md) and [player acceptance](TESTS.md). Keep the server private. No real account, external webhook or storefront was used.
 
-Paper starts directly with Java 21 from server/ using `java -jar server.jar nogui`. The [first boot](reports/release-paper.txt) and [restart](reports/paper-final.txt) exercise the same install. DarkCore restores the six marked arena worlds. Paper retains Lobby. Velocity runs separately.
+Paper starts directly with Java 21 from server/ using `java -jar server.jar nogui`. The [recovery test](reports/paper-final.txt) starts with all seven world folders absent and tests an offline podium entry. DarkCore restores the six marked arena worlds. Paper retains Lobby. Velocity runs separately.
 
 ## Implementation since 0.1.0
 

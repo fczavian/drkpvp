@@ -24,6 +24,7 @@ tasks.register('offlineChecks',JavaExec) {
 check.dependsOn offlineChecks
 jar {
     from('server') {
+        include 'Duels/level.dat','Party/level.dat','ClanWars/level.dat','Editor/level.dat','FFA/level.dat','PrivateFFA/level.dat'
         include 'Duels/region/*.mca','Party/region/*.mca','ClanWars/region/*.mca','FFA/region/*.mca','PrivateFFA/region/*.mca','Editor/region/*.mca'
         into 'arenas'
     }

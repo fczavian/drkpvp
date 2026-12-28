@@ -1,25 +1,29 @@
-- CombatCore (1.0.0), DarkCore (0.4.0), FastAsyncWorldEdit (2.16.3+44adc13), GrimAC (2.3.74), LuckPerms (5.5.95), PlaceholderAPI (2.12.3), TAB (6.3.0), ViaVersion (5.13.2), WorldGuard (7.0.17+2370-e42d8bc)
-[16:42:47 ERROR]: Failed to request yggdrasil public key
-[16:43:06 INFO]: [DarkCore] Loading server plugin DarkCore v0.4.0
-[16:43:29 INFO]: [DarkCore] Enabling DarkCore v0.4.0
-[16:43:30 INFO]: [DarkCore] Restored six arena worlds from DarkCore.jar
-[16:43:32 INFO]: [DarkCore] Mode worlds [Lobby, Party, ClanWars, Duels, PrivateFFA, FFA, Editor]
-[16:43:33 INFO]: [DarkCore] Ready with 190 verified snapshots
-[16:43:37 INFO]: Done (72.599s)! For help, type "help"
-[16:43:44 INFO]: [DarkCore] Prepared Sword-0-false async in 1148ms
-[16:43:46 INFO]: [DarkCore] Prepared Editor-0-false async in 899ms
-[16:43:51 INFO]: ℹ Server Plugins (11):
-[16:43:51 INFO]:  - CombatCore, DarkCore, FastAsyncWorldEdit, GrimAC, LuckPerms, PlaceholderAPI, TAB, ViaVersion, WorldGuard
-[16:43:51 INFO]: [DarkCore] TOTP vector PASS
-[16:43:51 INFO]: [LP] Showing group entries:    (page 1 of 1 - 8 entries)
-[16:43:51 INFO]: [DarkCore] KIT MIGRATION AND CAPTURE PASS
-[16:43:51 INFO]: [DarkCore] ANVIL LOBBY DECORATION PASS
-[16:43:54 INFO]: [DarkCore] SEVEN WORLDS AND SAME-WORLD UHC ISOLATION PASS
-[16:43:54 INFO]: [DarkCore] SPAWN CHECK PASS • 170 variants and team sizes 2 through 24
-[16:43:54 INFO]: [DarkCore] DARKCHECK PASS • 17 kits, 190 snapshots, 16 NPCs, CombatCore, floor, walls, ceiling, isolated UHC reset
-[16:43:54 INFO]: [DarkCore] Prepared Crystal-2-false async in 3340ms
-[16:43:54 INFO]: [DarkCore] ASYNC CHECK PASS
-[16:44:16 INFO]: [DarkCore] SAMPLE p95 2.840693 ms over 101 ticks, players 0
-> > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > > [16:44:22 INFO]: TPS from last 1m, 5m, 15m: 18.2, 18.2, 18.2
-> [16:44:23 INFO]: [DarkCore] Disabling DarkCore v0.4.0
-[16:44:25 INFO]: All RegionFile I/O tasks to complete
+[17:19:01 INFO]: [PluginRemapper] Remapping plugin 'plugins/DarkCore.jar'...
+[17:19:05 INFO]: [PluginRemapper] Done remapping plugin 'plugins/DarkCore.jar' in 3434ms.
+- CombatCore (1.0.0), DarkCore (0.4.1), FastAsyncWorldEdit (2.16.3+44adc13), GrimAC (2.3.74), LuckPerms (5.5.95), PlaceholderAPI (2.12.3), TAB (6.3.0), ViaVersion (5.13.2), WorldGuard (7.0.17+2370-e42d8bc)
+[17:19:19 ERROR]: Failed to request yggdrasil public key
+[17:19:35 INFO]: [DarkCore] Loading server plugin DarkCore v0.4.1
+[17:19:50 INFO]: [DarkCore] Enabling DarkCore v0.4.1
+[17:19:52 INFO]: [DarkCore] Restored six arena worlds from DarkCore.jar
+[17:19:53 INFO]: [DarkCore] Mode worlds [Lobby, Duels, ClanWars, Party, Editor, FFA, PrivateFFA]
+[17:19:54 INFO]: [DarkCore] Lobby repaired missing floor blocks: 5041
+[17:19:54 INFO]: [DarkCore] Ready with 190 verified snapshots
+[17:19:58 INFO]: Done (60.622s)! For help, type "help"
+[17:20:04 INFO]: [DarkCore] Prepared Sword-0-false async in 445ms
+[17:20:06 INFO]: [DarkCore] Prepared Editor-0-false async in 251ms
+[17:20:12 INFO]: ℹ Server Plugins (11):
+[17:20:12 INFO]:  - CombatCore, DarkCore, FastAsyncWorldEdit, GrimAC, LuckPerms, PlaceholderAPI, TAB, ViaVersion, WorldGuard
+[17:20:12 INFO]: [DarkCore] TOTP vector PASS
+[17:20:12 INFO]: [DarkCore] KIT MIGRATION AND CAPTURE PASS
+[17:20:12 INFO]: [LP] Showing group entries:    (page 1 of 1 - 8 entries)
+[17:20:12 INFO]: [DarkCore] ANVIL LOBBY DECORATION PASS
+[17:20:12 INFO]: [DarkCore] LOBBY FLOOR AND OFFLINE PODIUM PASS
+[17:20:13 INFO]: [DarkCore] SEVEN WORLDS AND SAME-WORLD UHC ISOLATION PASS
+[17:20:13 INFO]: [DarkCore] SPAWN CHECK PASS • 170 variants and team sizes 2 through 24
+[17:20:13 INFO]: [DarkCore] DARKCHECK PASS • 17 kits, 190 snapshots, 16 NPCs, CombatCore, floor, walls, ceiling, isolated UHC reset
+[17:20:13 INFO]: [DarkCore] Prepared Crystal-2-false async in 1029ms
+[17:20:13 INFO]: [DarkCore] ASYNC CHECK PASS
+[17:20:35 INFO]: [DarkCore] SAMPLE p95 19.378966 ms over 99 ticks, players 0
+[17:20:44 INFO]: TPS from last 1m, 5m, 15m: 19.2, 19.2, 19.2
+[17:20:44 INFO]: [DarkCore] Disabling DarkCore v0.4.1
+[17:20:46 INFO]: All RegionFile I/O tasks to complete
