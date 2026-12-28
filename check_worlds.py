@@ -1,18 +1,20 @@
+from layout import layout
 """Validate every offline master without importing a Minecraft runtime."""
 import gzip,hashlib,math,struct,zlib,sys
 from pathlib import Path
 root=Path(__file__).resolve().parent/'server'
 def require(condition,label):
     if not condition:raise ValueError(str(label))
-def validate(master,template):
+def validate(master,template,dx=0,dz=0):
     level=gzip.decompress((master/'level.dat').read_bytes())
     require(b'DataVersion' in level and master.name.encode() in level and b'minecraft:overworld' in level,master)
     size=math.isqrt(template.stat().st_size//2)
     require(size*size*2==template.stat().st_size,template)
     r=size//2
-    required={(x,z) for x in range(-r//16,r//16+1) for z in range(-r//16,r//16+1)}
+    required={(x+dx,z+dz) for x in range(-r//16,r//16+1) for z in range(-r//16,r//16+1)}
     count=0
-    for file in (master/'region').glob('*.mca'):
+    for a,b in {(x//32,z//32) for x,z in required}:
+        file=master/'region'/f'r.{a}.{b}.mca'
         rx,rz=map(int,file.name.split('.')[1:3])
         data=file.read_bytes();require(len(data)%4096==0,file)
         for i,loc in enumerate(struct.unpack('>1024I',data[:4096])):
@@ -32,10 +34,11 @@ def validate(master,template):
 if __name__=='__main__':
     templates=sorted((root/'plugins/DarkCore/templates').glob('*.bin'))
     require(len(templates)==190,'Expected 190 snapshots')
-    count=sum(validate(root/'worlds'/t.stem,t) for t in templates)
+    require(set(d.name for d in (root/'worlds').iterdir())=={m for m,*_ in layout(templates)},'Unexpected worlds')
+    count=sum(validate(root/'worlds'/mode,t,x,z) for mode,t,x,z in layout(templates))
     paths=sorted(f for d in ('worlds','plugins/DarkCore/templates') for f in (root/d).rglob('*') if f.is_file())
     manifest=''.join(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+str(f.relative_to(root))+'\n' for f in paths)
     dst=root/'worlds.sha256'
     if '--index' in sys.argv:dst.write_text(manifest)
     require(dst.read_text()==manifest,'Checksum mismatch')
-    print('World validation passed',len(templates),'masters',count,'Anvil chunks',len(paths),'hashes')
+    print('World validation passed',7,'mode worlds',count,'Anvil chunks',len(paths),'hashes')

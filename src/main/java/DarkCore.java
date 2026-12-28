@@ -66,7 +66,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
     String capture = "";
     Result result;
     boolean frozen, vanish, quitting;
-    World preview;
+    Slot preview;
     ItemDisplay pet;
     Scoreboard board;
   }
@@ -80,7 +80,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
   class Room {
     final Set<UUID> placed = new HashSet<>();
     final Map<Location, UUID> sources = new HashMap<>();
-    World w;
+    Slot w;
     Terrain t;
     String mode, kit;
     int roundTarget, round;
@@ -104,7 +104,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
   final Map<String, Terrain> templates = new HashMap<>();
   final List<Room> rooms = new ArrayList<>();
   final List<Npc> npcs = new ArrayList<>();
-  final Set<World> owned = new HashSet<>();
+
   final Map<UUID, Long> lastCode = new HashMap<>();
   CombatManager combat;
   java.lang.reflect.Method expire;
@@ -211,7 +211,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
                 return true;
               })
           .get();
-      hub = create(lobby);
+      openModes();
       hub.setSpawnLocation(lobby.at(hub, 0, 0));
       Bukkit.getWorlds().forEach(this::rules);
       Bukkit.getPluginManager().registerEvents(this, this);
@@ -258,112 +258,129 @@ public final class DarkCore extends JavaPlugin implements Listener {
     rules(e.getWorld());
   }
 
-  World create(Terrain t) {
-    return create(t, true);
-  }
+  static final Map<String, String> modes =
+      Map.of(
+          "duel",
+          "Duels",
+          "party",
+          "Party",
+          "war",
+          "ClanWars",
+          "public",
+          "FFA",
+          "private",
+          "PrivateFFA",
+          "editor",
+          "Editor");
+  final Map<String, Grid> grids = new HashMap<>();
+  final Map<String, Slot> readyWorlds = new HashMap<>();
 
-  World create(Terrain t, boolean sync) {
-    String name = stage(t);
-    return openMaster(t, sync, name);
-  }
+  static final class Grid extends org.bukkit.generator.ChunkGenerator {
+    final Map<String, Integer> unused = new HashMap<>();
+    final ConcurrentMap<Integer, Terrain> active = new ConcurrentHashMap<>();
+    World world;
+    int next;
 
-  String stage(Terrain t) {
-    String name = "dark_" + UUID.randomUUID();
-    Path root = Bukkit.getWorldContainer().toPath(),
-        master = root.resolve("worlds").resolve(t.key()),
-        dir = root.resolve(name);
-    try {
-      Files.createDirectories(dir.resolve("region"));
-      Files.copy(master.resolve("level.dat"), dir.resolve("level.dat"));
-      for (int x = -1; x <= 0; x++)
-        for (int z = -1; z <= 0; z++) {
-          String file = "region/r." + x + "." + z + ".mca";
-          Path source = master.resolve(file);
-          if (Files.size(source) < 12288) throw new IOException("Missing chunks in " + source);
-          Files.copy(source, dir.resolve(file));
-        }
-    } catch (IOException e) {
-      throw new IllegalStateException("Cannot stage " + t.key(), e);
+    public void generateNoise(
+        org.bukkit.generator.WorldInfo info, Random rand, int cx, int cz, ChunkData data) {
+      int col = Math.floorDiv(cx, 64), row = Math.floorDiv(cz, 64);
+      if (col < 0 || col >= 128 || row < 0) return;
+      Terrain t = active.get(row * 128 + col);
+      if (t != null) t.generateNoise(info, rand, cx - col * 64 - 16, cz - row * 64 - 16, data);
     }
-    return name;
+
+    Slot take(Terrain t) {
+      Integer original = unused.remove(t.key());
+      int id = original == null ? next++ : original;
+      active.put(id, t);
+      return new Slot(this, id, t);
+    }
   }
 
-  World openMaster(Terrain t, boolean sync, String name) {
-    long start = now();
-    World w =
-        Objects.requireNonNull(
-            new WorldCreator(name).generator(t).generateStructures(false).createWorld());
-    w.setAutoSave(false);
-    owned.add(w);
-    rules(w);
-    if (sync && !t.at(w, 0, 0).subtract(0, 1, 0).getBlock().getType().isSolid())
-      throw new IllegalStateException("Unsafe instance");
-    getLogger().info(t.key() + " ready in " + (now() - start) + "ms");
-    return w;
+  static final class Slot {
+    final Grid grid;
+    final int id, x, z;
+    final World world;
+    final Terrain t;
+
+    Slot(Grid grid, int id, Terrain t) {
+      this.grid = grid;
+      this.id = id;
+      this.t = t;
+      world = grid.world;
+      x = 256 + 1024 * (id % 128);
+      z = 256 + 1024 * (id / 128);
+    }
+
+    Location at(int a, int b) {
+      return t.at(world, a, b).add(x, 0, z);
+    }
+
+    Block getBlockAt(int a, int y, int b) {
+      return world.getBlockAt(x + a, y, z + b);
+    }
+
+    boolean contains(Location l) {
+      return l.getWorld() == world
+          && Math.abs(l.getBlockX() - x) <= t.r
+          && Math.abs(l.getBlockZ() - z) <= t.r;
+    }
+
+    List<Player> getPlayers() {
+      return world.getPlayers().stream().filter(p -> contains(p.getLocation())).toList();
+    }
   }
 
-  final Map<String, World> readyWorlds = new LinkedHashMap<>();
-  final Set<String> warming = new HashSet<>();
+  void openModes() {
+    hub = Objects.requireNonNull(Bukkit.getWorld("Lobby"));
+    for (var entry : modes.entrySet()) {
+      Grid g = new Grid();
+      String mode = entry.getKey();
+      templates.values().stream()
+          .filter(
+              t ->
+                  !t.lobby
+                      && (mode.equals("editor")
+                          ? t.editor
+                          : !t.editor
+                              && t.publicMap == (mode.equals("public") || mode.equals("private"))))
+          .map(Terrain::key)
+          .sorted()
+          .forEach(key -> g.unused.put(key, g.next++));
+      g.world =
+          Objects.requireNonNull(
+              new WorldCreator(entry.getValue())
+                  .generator(g)
+                  .generateStructures(false)
+                  .createWorld());
+      g.world.setAutoSave(false);
+      grids.put(mode, g);
+    }
+    getLogger().info("Mode worlds " + Bukkit.getWorlds().stream().map(World::getName).toList());
+  }
 
   void warm(Terrain t) {
-    if (readyWorlds.size() + warming.size() >= 3
-        || readyWorlds.containsKey(t.key())
-        || !warming.add(t.key())) return;
-    stageAsync(
-        t,
-        w -> {
-          warming.remove(t.key());
-          readyWorlds.put(t.key(), w);
-        },
-        () -> warming.remove(t.key()));
+    prepare(t, w -> readyWorlds.put(t.key(), w), () -> {});
   }
 
-  void prepare(Terrain t, Consumer<World> callback, Runnable fail) {
-    World ready = readyWorlds.remove(t.key());
+  void prepare(Terrain t, Consumer<Slot> callback, Runnable fail) {
+    prepare(t.editor ? "editor" : "duel", t, callback, fail);
+  }
+
+  void prepare(String mode, Terrain t, Consumer<Slot> callback, Runnable fail) {
+    long start = now();
+    Slot ready = mode.equals("duel") || mode.equals("editor") ? readyWorlds.remove(t.key()) : null;
     if (ready != null) {
-      later(1, () -> callback.accept(ready));
+      callback.accept(ready);
       later(20, () -> warm(t));
       return;
     }
-    stageAsync(
-        t,
-        w -> {
-          callback.accept(w);
-          later(40, () -> warm(t));
-        },
-        fail);
-  }
-
-  void stageAsync(Terrain t, Consumer<World> callback, Runnable fail) {
-    CompletableFuture.supplyAsync(() -> stage(t), db.worker)
-        .whenComplete(
-            (name, error) ->
-                later(
-                    1,
-                    () -> {
-                      if (error != null) {
-                        getLogger().severe(error.toString());
-                        fail.run();
-                        return;
-                      }
-                      loadStaged(t, name, callback, fail);
-                    }));
-  }
-
-  void loadStaged(Terrain t, String name, Consumer<World> callback, Runnable fail) {
-    long start = now();
-    World w;
-    try {
-      w = openMaster(t, false, name);
-    } catch (Exception ex) {
-      getLogger().severe(ex.toString());
-      fail.run();
-      return;
-    }
+    Slot w = grids.get(mode).take(t);
     List<CompletableFuture<Chunk>> pending = new ArrayList<>();
     int size = t.publicMap || t.editor ? 1 : 2;
     for (int x = -size; x <= size; x++)
-      for (int z = -size; z <= size; z++) pending.add(w.getChunkAtAsync(x, z, true));
+      for (int z = -size; z <= size; z++)
+        pending.add(w.world.getChunkAtAsync(w.x / 16 + x, w.z / 16 + z, true));
     CompletableFuture.allOf(pending.toArray(CompletableFuture[]::new))
         .orTimeout(45, TimeUnit.SECONDS)
         .whenComplete(
@@ -372,7 +389,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
                     1,
                     () -> {
                       if (err != null
-                          || !t.at(w, 0, 0).subtract(0, 1, 0).getBlock().getType().isSolid()) {
+                          || !w.at(0, 0).subtract(0, 1, 0).getBlock().getType().isSolid()) {
                         getLogger().warning("Map unavailable " + t.key());
                         retire(w);
                         fail.run();
@@ -384,27 +401,8 @@ public final class DarkCore extends JavaPlugin implements Listener {
                     }));
   }
 
-  void retire(World w) {
-    if (!isEnabled() || w == null || !owned.contains(w) || w == hub) return;
-    later(
-        10,
-        () -> {
-          Path dir = w.getWorldFolder().toPath();
-          if (!w.getPlayers().isEmpty() || !Bukkit.unloadWorld(w, false)) {
-            retire(w);
-            return;
-          }
-          owned.remove(w);
-          db.worker.execute(
-              () -> {
-                try (var stream = Files.walk(dir)) {
-                  for (var path : stream.sorted(Comparator.reverseOrder()).toList())
-                    Files.deleteIfExists(path);
-                } catch (Exception e) {
-                  getLogger().warning(e.toString());
-                }
-              });
-        });
+  void retire(Slot w) {
+    if (w != null) w.grid.active.remove(w.id);
   }
 
   public void onDisable() {
@@ -443,8 +441,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
   void home(Player p) {
     if (!p.isOnline() || s(p) == null || p.isDead() || s(p).quitting) return;
     Session a = s(p);
-    World prev = p.getWorld();
-    boolean edit = a.state == State.EDITOR;
+
     clearTag(p);
     clean(p);
     a.inviter = null;
@@ -461,7 +458,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
       p.kickPlayer("Spawn unavailable");
       return;
     }
-    if (edit) retire(prev);
+
     if (a.preview != null) {
       retire(a.preview);
       a.preview = null;
@@ -486,6 +483,8 @@ public final class DarkCore extends JavaPlugin implements Listener {
         if (p != q) {
           if (s(q).vanish && role(p) < 2
               || p.getWorld() != q.getWorld()
+              || s(p).room != s(q).room
+              || s(p).preview != s(q).preview
               || s(p).state == State.LOBBY && !on(p, "Visibility")) p.hidePlayer(this, q);
           else p.showPlayer(this, q);
         }
@@ -526,7 +525,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
     Player p = e.getPlayer();
     if (s(p) == null) return;
     s(p).quitting = true;
-    if (s(p).state == State.EDITOR || s(p).preview != null) retire(p.getWorld());
+    if (s(p).state == State.EDITOR || s(p).preview != null) retire(s(p).preview);
     if (s(p).pet != null) s(p).pet.remove();
     cleanupProjectiles(p);
     leaveParty(p);
@@ -817,6 +816,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
   void begin(Room r) {
     r.waiting = false;
     prepare(
+        r.mode,
         r.t,
         w -> {
           if (r.closed) {
@@ -866,8 +866,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
                   25,
                   Math.min(r.t.r - 8, Math.min(Math.min(-r.x1, -r.z1), Math.min(r.x2, r.z2)) - 1));
       double angle = 2 * Math.PI * i++ / r.teams.size();
-      Location loc =
-          r.t.at(r.w, (int) (radius * Math.sin(angle)), (int) (radius * Math.cos(angle)));
+      Location loc = r.w.at((int) (radius * Math.sin(angle)), (int) (radius * Math.cos(angle)));
       loc.setDirection(new org.bukkit.util.Vector(-Math.sin(angle), 0, -Math.cos(angle)));
       if (!p.teleport(loc)) {
         finish(r, null);
@@ -909,8 +908,9 @@ public final class DarkCore extends JavaPlugin implements Listener {
         45,
         () -> {
           if (!r.closed) {
-            World old = r.w;
+            Slot old = r.w;
             prepare(
+                r.mode,
                 r.t,
                 w -> {
                   if (r.closed) {
@@ -922,7 +922,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
                   for (Player viewer : List.copyOf(old.getPlayers()))
                     if (s(viewer) != null
                         && s(viewer).room == r
-                        && s(viewer).state == State.SPECTATING) viewer.teleport(r.t.at(w, 0, 0));
+                        && s(viewer).state == State.SPECTATING) viewer.teleport(w.at(0, 0));
                   retire(old);
                 },
                 () -> finish(r, null));
@@ -1060,6 +1060,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
       rooms.add(r);
       Room next = r;
       prepare(
+          r.mode,
           r.t,
           w -> {
             if (next.closed) {
@@ -1105,7 +1106,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
 
   void spawnFFA(Player p, Room r) {
     equip(p, r);
-    if (!p.teleport(r.t.at(r.w, new Random().nextInt(-3, 4), 0))) {
+    if (!p.teleport(r.w.at(new Random().nextInt(-3, 4), 0))) {
       depart(p, false);
       home(p);
     }
@@ -1113,12 +1114,13 @@ public final class DarkCore extends JavaPlugin implements Listener {
 
   void reset(Room r) {
     if (r.w == null || r.timer == Long.MAX_VALUE) return;
-    World old = r.w;
+    Slot old = r.w;
     long deadline = r.timer;
     int round = r.round;
     r.swapAt = 0;
     r.timer = Long.MAX_VALUE;
     prepare(
+        r.mode,
         r.t,
         fresh -> {
           if (r.closed || r.round != round || !r.active) {
@@ -1143,8 +1145,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
                         ? 4
                         : Math.min(18, Math.min(Math.min(-r.x1, -r.z1), Math.min(r.x2, r.z2)) - 1);
             if (!p.teleport(
-                r.t.at(
-                    fresh, (int) (radius * Math.cos(angle)), (int) (radius * Math.sin(angle))))) {
+                fresh.at((int) (radius * Math.cos(angle)), (int) (radius * Math.sin(angle))))) {
               depart(p, false);
               home(p);
             }
@@ -1160,7 +1161,10 @@ public final class DarkCore extends JavaPlugin implements Listener {
   }
 
   boolean safe(Location l) {
-    return Math.max(Math.abs(l.getBlockX()), Math.abs(l.getBlockZ())) <= 5;
+    return Math.max(
+            Math.abs(Math.floorMod(l.getBlockX(), 1024) - 256),
+            Math.abs(Math.floorMod(l.getBlockZ(), 1024) - 256))
+        <= 5;
   }
 
   boolean same(Player p, Player q) {
@@ -1289,9 +1293,10 @@ public final class DarkCore extends JavaPlugin implements Listener {
                     return;
                   }
                   clean(p);
+                  a.preview = w;
                   s(p).state = State.EDITOR;
                   s(p).kit = k;
-                  if (!p.teleport(new Location(w, .5, 65, .5))) {
+                  if (!p.teleport(w.at(0, 0))) {
                     home(p);
                     retire(w);
                     return;
@@ -1950,7 +1955,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
     Room r = s(p).room;
     r.sources.put(b.getLocation(), p.getUniqueId());
     Material m = b.getType();
-    World w = b.getWorld();
+    Slot w = r.w;
     if (r.ffa())
       later(
           600,
@@ -2092,7 +2097,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
     Player p = e.getPlayer();
     if (s(p) == null) return;
     Room r = s(p).room;
-    e.setRespawnLocation(r == null ? lobby.at(hub, 0, 0) : r.t.at(r.w, 0, 0));
+    e.setRespawnLocation(r == null ? lobby.at(hub, 0, 0) : r.w.at(0, 0));
     later(
         1,
         () -> {
@@ -2126,6 +2131,10 @@ public final class DarkCore extends JavaPlugin implements Listener {
     cancelExit(p);
     if (a.state == State.LOBBY && e.hasChangedBlock() && db.num(key(p, "Trail"), -1) >= 0)
       p.getWorld().spawnParticle(effect(p, "Trail"), p.getLocation(), 2);
+    if (a.preview != null && !a.preview.contains(e.getTo())) {
+      e.setCancelled(true);
+      return;
+    }
     if (a.room != null && a.state != State.QUEUE) {
       if (beyond(a.room, e.getTo())) {
         e.setCancelled(true);
@@ -2146,7 +2155,8 @@ public final class DarkCore extends JavaPlugin implements Listener {
     Session a = s(p);
     if (a == null) return;
     if (a.room == null
-        || a.room.w != e.getTo().getWorld()
+        || a.room.w == null
+        || a.room.w.world != e.getTo().getWorld()
         || beyond(a.room, e.getTo())
         || a.room.ffa() && safe(e.getTo()) && tagged(p)) e.setCancelled(true);
     cancelExit(p);
@@ -3048,15 +3058,42 @@ public final class DarkCore extends JavaPlugin implements Listener {
     Rules.require(hub.getBlockAt(3, 64, 8).getType() == Material.OCHRE_FROGLIGHT);
     Rules.require(hub.getBlockAt(27, 78, 0).getType() == Material.GILDED_BLACKSTONE);
     getLogger().info("ANVIL LOBBY DECORATION PASS");
-    World w = create(template("UHC", 0, false));
+    Slot w = grids.get("duel").take(template("UHC", 0, false));
     Rules.require(
         w.getBlockAt(0, 30, 0).getType() == Material.BEDROCK
             && w.getBlockAt(40, 65, 0).getType() == Material.BARRIER
             && w.getBlockAt(0, 128, 0).getType() == Material.BARRIER);
     w.getBlockAt(0, 64, 0).setType(Material.AIR);
-    World fresh = create(template("UHC", 0, false));
+    Slot fresh = grids.get("duel").take(template("UHC", 0, false));
     Rules.require(fresh.getBlockAt(0, 64, 0).getType() == Material.GRASS_BLOCK);
     retire(w);
+    Rules.require(
+        w.world == fresh.world
+            && !w.contains(fresh.at(0, 0))
+            && w.getBlockAt(0, 64, 0).getType() == Material.AIR
+            && Bukkit.getWorlds().size() == 7);
+    for (String mode : List.of("party", "war", "private", "public", "editor")) {
+      Grid g = grids.get(mode);
+      Slot test =
+          g.take(
+              templates.values().stream()
+                  .filter(
+                      t ->
+                          mode.equals("editor")
+                              ? t.editor
+                              : !t.lobby
+                                  && !t.editor
+                                  && t.publicMap
+                                      == (mode.equals("private") || mode.equals("public")))
+                  .min(Comparator.comparing(Terrain::key))
+                  .orElseThrow());
+      Rules.require(
+          test.world != w.world
+              && safe(test.at(0, 0))
+              && test.at(0, 0).subtract(0, 1, 0).getBlock().getType().isSolid());
+      retire(test);
+    }
+    getLogger().info("SEVEN WORLDS AND SAME-WORLD UHC ISOLATION PASS");
     retire(fresh);
     db.put("diagnostic", "ok");
     for (Terrain t : templates.values()) {
@@ -3200,7 +3237,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
     s(p).room = r;
     s(p).state = State.SPECTATING;
     p.setGameMode(GameMode.SPECTATOR);
-    if (!p.teleport(r.t.at(r.w, 0, 0))) home(p);
+    if (!p.teleport(r.w.at(0, 0))) home(p);
     visibility();
   }
 
@@ -3413,8 +3450,10 @@ public final class DarkCore extends JavaPlugin implements Listener {
                               a.state = State.SPECTATING;
                               clean(p);
                               a.preview = w;
+                              visibility();
                               p.setGameMode(GameMode.SPECTATOR);
-                              if (!p.teleport(new Location(w, .5, 78, .5, 0, 90))) home(p);
+                              if (!p.teleport(new Location(w.world, w.x + .5, 78, w.z + .5, 0, 90)))
+                                home(p);
                               tell(p, "/spawn to return");
                             },
                             () -> {
@@ -3551,7 +3590,8 @@ public final class DarkCore extends JavaPlugin implements Listener {
                 || b.getType() == Material.BEDROCK
                 || b.getWorld() == hub
                 || safe(b.getLocation())
-                    && rooms.stream().anyMatch(r -> r.ffa() && r.w == b.getWorld()));
+                    && rooms.stream()
+                        .anyMatch(r -> r.ffa() && r.w != null && r.w.contains(b.getLocation())));
   }
 
   @EventHandler
@@ -3567,7 +3607,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
   @EventHandler
   public void flow(BlockFromToEvent e) {
     for (Room r : rooms)
-      if (r.w == e.getBlock().getWorld()) {
+      if (r.w != null && r.w.contains(e.getBlock().getLocation())) {
         if (beyond(r, e.getToBlock().getLocation())) {
           e.setCancelled(true);
           return;
@@ -3576,7 +3616,8 @@ public final class DarkCore extends JavaPlugin implements Listener {
         if (owner != null) r.sources.put(e.getToBlock().getLocation(), owner);
       }
     if (safe(e.getToBlock().getLocation())
-        && rooms.stream().anyMatch(r -> r.ffa() && r.w == e.getBlock().getWorld()))
+        && rooms.stream()
+            .anyMatch(r -> r.ffa() && r.w != null && r.w.contains(e.getBlock().getLocation())))
       e.setCancelled(true);
   }
 
@@ -3999,12 +4040,14 @@ public final class DarkCore extends JavaPlugin implements Listener {
   }
 
   boolean beyond(Room r, Location loc) {
-    return outside(loc, r.t)
+    return r.w == null
+        || !r.w.contains(loc)
+        || outside(loc.clone().subtract(r.w.x, 0, r.w.z), r.t)
         || !r.ffa()
-            && (loc.getBlockX() < r.x1
-                || loc.getBlockX() > r.x2
-                || loc.getBlockZ() < r.z1
-                || loc.getBlockZ() > r.z2);
+            && (loc.getBlockX() - r.w.x < r.x1
+                || loc.getBlockX() - r.w.x > r.x2
+                || loc.getBlockZ() - r.w.z < r.z1
+                || loc.getBlockZ() - r.w.z > r.z2);
   }
 
   void renameClan(Player p, String old, String name) {
@@ -4072,7 +4115,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
   final Map<UUID, UUID> ordnance = new HashMap<>();
 
   UUID sourceAt(Room room, Location l) {
-    if (l == null || room.w != l.getWorld()) return null;
+    if (l == null || room.w == null || !room.w.contains(l)) return null;
     return room.sources.get(l.getBlock().getLocation());
   }
 
