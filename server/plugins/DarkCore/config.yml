@@ -1,0 +1,170 @@
+clan-size: 24
+clan-rejoin-seconds: 300
+max-matches: 8
+reset-seconds: 600
+match-seconds: 600
+webhook: ''
+store: ''
+rules:
+  Sword:
+    building: false
+    breaking: false
+    hunger: false
+    regeneration: true
+    refill-on-kill: true
+    pearl-ticks: 20
+    wind-ticks: 10
+    ffa-reset-seconds: 600
+  Axe:
+    building: false
+    breaking: false
+    hunger: true
+    regeneration: true
+    refill-on-kill: true
+    pearl-ticks: 20
+    wind-ticks: 10
+    ffa-reset-seconds: 600
+  Mace:
+    building: false
+    breaking: false
+    hunger: true
+    regeneration: true
+    refill-on-kill: true
+    pearl-ticks: 20
+    wind-ticks: 10
+    ffa-reset-seconds: 600
+  Spear:
+    building: false
+    breaking: false
+    hunger: true
+    regeneration: true
+    refill-on-kill: true
+    pearl-ticks: 20
+    wind-ticks: 10
+    ffa-reset-seconds: 600
+  SpearMace:
+    building: false
+    breaking: false
+    hunger: true
+    regeneration: true
+    refill-on-kill: true
+    pearl-ticks: 20
+    wind-ticks: 10
+    ffa-reset-seconds: 600
+  ElytraMace:
+    building: false
+    breaking: false
+    hunger: true
+    regeneration: true
+    refill-on-kill: true
+    pearl-ticks: 20
+    wind-ticks: 10
+    ffa-reset-seconds: 600
+  NethPot:
+    building: false
+    breaking: false
+    hunger: true
+    regeneration: true
+    refill-on-kill: true
+    pearl-ticks: 20
+    wind-ticks: 10
+    ffa-reset-seconds: 600
+  DiaPot:
+    building: false
+    breaking: false
+    hunger: true
+    regeneration: true
+    refill-on-kill: true
+    pearl-ticks: 20
+    wind-ticks: 10
+    ffa-reset-seconds: 600
+  SMP:
+    building: true
+    breaking: true
+    hunger: true
+    regeneration: true
+    refill-on-kill: true
+    pearl-ticks: 20
+    wind-ticks: 10
+    ffa-reset-seconds: 600
+  Crystal:
+    building: true
+    breaking: true
+    hunger: true
+    regeneration: true
+    refill-on-kill: true
+    pearl-ticks: 20
+    wind-ticks: 10
+    ffa-reset-seconds: 600
+  Anchor:
+    building: true
+    breaking: true
+    hunger: true
+    regeneration: true
+    refill-on-kill: true
+    pearl-ticks: 20
+    wind-ticks: 10
+    ffa-reset-seconds: 600
+  UHC:
+    building: true
+    breaking: true
+    hunger: true
+    regeneration: false
+    refill-on-kill: true
+    pearl-ticks: 20
+    wind-ticks: 10
+    ffa-reset-seconds: 600
+  Cart:
+    building: true
+    breaking: true
+    hunger: true
+    regeneration: true
+    refill-on-kill: true
+    pearl-ticks: 20
+    wind-ticks: 10
+    ffa-reset-seconds: 600
+  Bow:
+    building: false
+    breaking: false
+    hunger: true
+    regeneration: true
+    refill-on-kill: true
+    pearl-ticks: 20
+    wind-ticks: 10
+    ffa-reset-seconds: 600
+  Gapple:
+    building: false
+    breaking: false
+    hunger: true
+    regeneration: true
+    refill-on-kill: true
+    pearl-ticks: 20
+    wind-ticks: 10
+    ffa-reset-seconds: 600
+  Boxing:
+    building: false
+    breaking: false
+    hunger: false
+    regeneration: true
+    refill-on-kill: false
+    pearl-ticks: 20
+    wind-ticks: 10
+    ffa-reset-seconds: 600
+  Sumo:
+    building: false
+    breaking: false
+    hunger: false
+    regeneration: true
+    refill-on-kill: false
+    pearl-ticks: 20
+    wind-ticks: 10
+    ffa-reset-seconds: 600
+  Sand:
+    building: true
+    breaking: true
+    hunger: true
+    regeneration: true
+    refill-on-kill: true
+    pearl-ticks: 20
+    wind-ticks: 10
+    ffa-reset-seconds: 600

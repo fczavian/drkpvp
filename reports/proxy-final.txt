@@ -1,0 +1,7 @@
+[08:10:39 INFO]: Booting up Velocity 3.5.1...
+[08:10:40 INFO]: Loaded plugin veloauth 1.6.5 by Rafal
+[08:10:40 INFO]: Listening on /127.0.0.1:25565
+[08:10:48 INFO] [veloauth]: Auth server 'veloauth-embedded-limbo' configured (mode=embedded, client compatibility=Minecraft 1.8-26.3 (managed ViaVersion 5.12.3))
+[08:10:48 INFO] [veloauth]: Initialized in 8387 ms (H2 database, en language, bStats integration initialized)
+[08:10:48 INFO] [veloauth]: Ready - player connections allowed
+VeloAuth shutdown completed successfully

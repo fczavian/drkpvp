@@ -1,0 +1,12 @@
+plugins { id 'java' }
+java { toolchain.languageVersion = JavaLanguageVersion.of(21) }
+dependencies {
+    compileOnly fileTree(dir:'server/libraries',include:'**/*.jar')
+    compileOnly fileTree(dir:'server/plugins',include:['CombatCore*.jar','FancyNpcs*.jar','PlaceholderAPI*.jar'])
+}
+jar { archiveFileName = 'DarkCore.jar' }
+tasks.register('verifyRules',JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'dark.Rules'
+}
+check.dependsOn verifyRules

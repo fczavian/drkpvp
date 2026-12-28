@@ -1,0 +1,25 @@
+> Task :clean
+
+> Task :compileJava
+Note: /workspace/DarkPvP/src/main/java/DarkCore.java uses or overrides a deprecated API.
+Note: Recompile with -Xlint:deprecation for details.
+
+> Task :processResources
+> Task :classes
+> Task :jar
+> Task :assemble
+> Task :compileTestJava NO-SOURCE
+> Task :processTestResources NO-SOURCE
+> Task :testClasses UP-TO-DATE
+> Task :test NO-SOURCE
+
+> Task :verifyRules
+Moderation, layout and rating checks passed
+
+> Task :check
+> Task :build
+
+[Incubating] Problems report is available at: file:///workspace/DarkPvP/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 2s
+5 actionable tasks: 5 executed

@@ -1,0 +1,2 @@
+25565 {'protocol': 774, 'name': 'Velocity 1.7.2-26.2'} 0
+25567 {'name': 'Paper 1.21.11', 'protocol': 774} 0

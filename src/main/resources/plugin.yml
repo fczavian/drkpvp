@@ -1,0 +1,40 @@
+name: DarkCore
+version: 0.1.0
+main: dark.DarkCore
+api-version: '1.21.11'
+depend: [CombatCore, LuckPerms]
+softdepend: [FancyNpcs, FancyHolograms, PlaceholderAPI]
+commands:
+  spawn: {}
+  duel: {}
+  accept: {}
+  deny: {}
+  queue: {}
+  leave: {}
+  ffa: {}
+  pa: {aliases: [privatearena]}
+  party: {}
+  clan: {}
+  kiteditor: {}
+  kitcode: {}
+  guide: {aliases: [help]}
+  spectate: {}
+  stats: {}
+  leaderboard: {}
+  settings: {}
+  rematch: {}
+  msg: {}
+  r: {}
+  ping: {}
+  report: {}
+  kick: {}
+  mute: {}
+  unmute: {}
+  ban: {}
+  unban: {}
+  history: {}
+  maintenance: {}
+  dadmin: {}
+  darkcheck: {}
+  freeze: {}
+  vanish: {}

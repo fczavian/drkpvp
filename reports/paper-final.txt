@@ -1,0 +1,23 @@
+[08:10:42 INFO]: [PluginRemapper] Remapping plugin 'plugins/DarkCore.jar'...
+[08:10:44 INFO]: [PluginRemapper] Done remapping plugin 'plugins/DarkCore.jar' in 1768ms.
+- CombatCore (1.0.0), DarkCore (0.1.0), FastAsyncWorldEdit (2.16.3+44adc13), GrimAC (2.3.74), LuckPerms (5.5.95), PlaceholderAPI (2.12.3), TAB (6.3.0), ViaVersion (5.13.2), WorldGuard (7.0.17+2370-e42d8bc)
+[08:10:59 ERROR]: Failed to request yggdrasil public key
+[08:11:03 INFO]: [DarkCore] Loading server plugin DarkCore v0.1.0
+[08:11:14 INFO]: [DarkCore] Enabling DarkCore v0.1.0
+[08:11:16 INFO]: [DarkCore] Lobby-0-false ready in 1541ms
+[08:11:16 INFO]: [DarkCore] Ready with 190 verified snapshots
+[08:11:18 INFO]: Done (38.996s)! For help, type "help"
+[08:11:32 INFO]: ℹ Server Plugins (11):
+[08:11:32 INFO]:  - CombatCore, DarkCore, FastAsyncWorldEdit, GrimAC, LuckPerms, PlaceholderAPI, TAB, ViaVersion, WorldGuard
+[08:11:32 INFO]: [LP] Showing group entries:    (page 1 of 1 - 8 entries)
+[08:11:32 INFO]: [DarkCore] Crystal-2-false ready in 104ms
+[08:11:33 INFO]: [DarkCore] UHC-0-false ready in 1060ms
+[08:11:35 INFO]: [DarkCore] UHC-0-false ready in 1682ms
+[08:11:35 INFO]: [DarkCore] SPAWN CHECK PASS • 170 variants and team sizes 2 through 24
+[08:11:35 INFO]: [DarkCore] DARKCHECK PASS • 17 kits, 190 snapshots, 13 NPCs, CombatCore, floor, walls, ceiling, isolated UHC reset
+[08:11:39 INFO]: [DarkCore] Prepared Crystal-2-false async in 6560ms
+[08:11:39 INFO]: [DarkCore] ASYNC CHECK PASS
+[08:11:58 INFO]: [DarkCore] SAMPLE p95 0.85387 ms over 101 ticks, players 0
+[08:12:04 INFO]: TPS from last 1m, 5m, 15m: 18.3, 18.3, 18.3
+> [08:12:04 INFO]: [DarkCore] Disabling DarkCore v0.1.0
+[08:12:06 INFO]: All RegionFile I/O tasks to complete

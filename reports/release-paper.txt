@@ -1,0 +1,6 @@
+[08:08:28 ERROR]: Failed to request yggdrasil public key
+[08:08:43 ERROR]: [FancyAnalytics] Failed to create event (status 200):
+[08:09:07 INFO]: [DarkCore] DARKCHECK PASS • 17 kits, 190 snapshots, 13 NPCs, CombatCore, floor, walls, ceiling, isolated UHC reset
+[08:09:11 INFO]: [DarkCore] ASYNC CHECK PASS
+[08:09:30 INFO]: [DarkCore] SAMPLE p95 3.336859 ms over 101 ticks, players 0
+[08:09:33 INFO]: TPS from last 1m, 5m, 15m: 17.1, 17.1, 17.1

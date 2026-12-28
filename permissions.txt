@@ -1,0 +1,19 @@
+lp group default meta setprefix 1 "&7Naya Banda &f"
+lp creategroup jigar
+lp creategroup ustaad
+lp creategroup baadshah
+lp creategroup helper
+lp creategroup mod
+lp creategroup admin
+lp creategroup owner
+lp group jigar permission set darkpvp.rank.jigar true
+lp group ustaad permission set darkpvp.rank.ustaad true
+lp group baadshah permission set darkpvp.rank.baadshah true
+lp group helper permission set darkpvp.staff.helper true
+lp group mod permission set darkpvp.staff.mod true
+lp group admin permission set darkpvp.staff.admin true
+lp group owner permission set darkpvp.staff.owner true
+lp group jigar meta setprefix 10 "&dJigar &f"
+lp group ustaad meta setprefix 20 "&5Ustaad &f"
+lp group baadshah meta setprefix 30 "&cBaadshah &f"
+lp group owner permission set * true
