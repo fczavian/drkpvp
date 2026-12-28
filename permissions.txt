@@ -13,7 +13,7 @@ lp group helper permission set darkpvp.staff.helper true
 lp group mod permission set darkpvp.staff.mod true
 lp group admin permission set darkpvp.staff.admin true
 lp group owner permission set darkpvp.staff.owner true
-lp group jigar meta setprefix 10 "&dJigar &f"
-lp group ustaad meta setprefix 20 "&5Ustaad &f"
-lp group baadshah meta setprefix 30 "&cBaadshah &f"
+lp group jigar meta setprefix 10 "&aJigar &f"
+lp group ustaad meta setprefix 20 "&bUstaad &f"
+lp group baadshah meta setprefix 30 "&6Baadshah &f"
 lp group owner permission set * true

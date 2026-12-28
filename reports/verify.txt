@@ -1,6 +1,6 @@
 5 DarkCore rows affected for Pilot
-Preview only. After checking ownership and backup, supply --confirm '0bf968ac-2e01-4502-9f17-e63318f9623a->1eaebe35-12b1-4e9b-a100-d831d969ef04'
+Preview only. After checking ownership and backup, supply --confirm 'f6c80fab-d5c3-43b9-8cc8-65b1d662ec1a->943ab630-f84a-46c6-be99-eaedd5c267f6'
 5 DarkCore rows affected for Pilot
-Backup /tmp/tmpmi7hffb8/fixture.5a59520e65104c07878fb97bac327eaf.backup
+Backup /tmp/tmp96uff1vm/fixture.5fb07e38e0364bef8c3a576753bbcc7b.backup
 Migration preview, collision, backup, references and penalties passed
 Release digests, template count, proxy and plugin archive integrity passed

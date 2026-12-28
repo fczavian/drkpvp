@@ -1,4 +1,6 @@
-# Moon Court • DarkCore 0.5.0
+# Moon Court • DarkCore 0.6.0
+
+This update changes the plugin and TAB styling. Existing Moon Court servers keep their worlds. The queue tracks per-kit win streaks from this version onward. The previous Elo records are retained offline. Membership ranks remain in place.
 
 ## Existing server
 1. Stop Paper. Back up Lobby, plugins/DarkCore.jar, plugins/TAB and any custom settings.
@@ -8,7 +10,7 @@
 5. Join with a Minecraft Java 1.21.11 client. Check /spawn at X 0.5 Y 65 Z -5.5, facing the golden crescent. Test the five stations, the guide at your right, and the rank mirrors on your left. Turn around for rankings.
 
 ## Navigating
-The iron sword opens duels. The gold sword queues ranked or unranked. The axe offers public and private FFA. The central chest opens party controls. The head, compass and comparator open your profile, guide and tools. Find the kit editor and settings under Tools. In a party the five shortcuts are invite, fights, members, party settings and leave.
+The iron sword opens duels. The gold sword opens the single queue. Pick a kit and use the red dye or /leave to cancel. The axe offers public and private FFA. The central chest opens party controls. The head, compass and comparator open your profile, guide and tools. Find the kit editor and settings under Tools. In a party the five shortcuts are invite, fights, members, party settings and leave.
 
 The main stage shows participation counts. The rear boards show top kills and rotating clan, player and kit rankings. Native mannequins and text displays run in Paper. Signed skins use available local player profiles. Older clients may need a protocol translation fallback.
 

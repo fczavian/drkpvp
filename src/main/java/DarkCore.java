@@ -57,7 +57,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
     UUID reply, lastOpponent;
     long activity = now(), exit, cool;
     int streak, hits;
-    Inventory gui;
+    Inventory gui, queueView;
     Map<Integer, Runnable> actions = new HashMap<>();
     UUID inviter, fireOwner;
     boolean verified;
@@ -84,7 +84,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
     String mode, kit;
     int roundTarget, round;
     long timer;
-    boolean active, closed, ranked, friendlyFire, waiting;
+    boolean active, closed, fromQueue, friendlyFire, waiting;
     long swapAt;
     int design, x1, z1, x2, z2;
     Map<Player, Integer> teams = new LinkedHashMap<>();
@@ -215,6 +215,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
       Bukkit.getWorlds().forEach(this::rules);
       Bukkit.getPluginManager().registerEvents(this, this);
       Bukkit.getScheduler().runTaskTimer(this, this::tick, 20, 20);
+      updateLeaders();
       buildNPCs();
       later(100, () -> warm(template("Sword", 0, false)));
       later(150, () -> warm(template("Editor", 0, false)));
@@ -670,34 +671,128 @@ public final class DarkCore extends JavaPlugin implements Listener {
     p.getInventory().clear();
   }
 
+  static final String[] rankColors = {"§7", "§a", "§b", "§6"};
+  static final Material[] badges = {
+    Material.IRON_INGOT, Material.EMERALD, Material.DIAMOND, Material.GOLD_INGOT
+  };
+
+  record Card(Material item, String color, String name) {
+    String title() {
+      return color + "§l" + small(name);
+    }
+  }
+
+  static String small(String text) {
+    String abc = "ᴀʙᴄᴅᴇꜰɢʜɪᴊᴋʟᴍɴᴏᴘQʀꜱᴛᴜᴠᴡxʏᴢ";
+    StringBuilder out = new StringBuilder();
+    for (char c : text.toCharArray()) {
+      char v = Character.toLowerCase(c);
+      out.append(v >= 'a' && v <= 'z' ? abc.charAt(v - 'a') : c);
+    }
+    return out.toString();
+  }
+
+  static Card kitCard(String kit) {
+    return switch (kit) {
+      case "NethPot" -> new Card(Material.NETHERITE_SWORD, "§c", "NethPot");
+      case "DiaPot" -> new Card(Material.SPLASH_POTION, "§b", "Diamond Pot");
+      case "Sword" -> new Card(Material.DIAMOND_SWORD, "§b", "Sword");
+      case "Axe" -> new Card(Material.DIAMOND_AXE, "§3", "Axe");
+      case "Mace" -> new Card(Material.MACE, "§d", "Mace");
+      case "Spear" -> new Card(Material.DIAMOND_SPEAR, "§b", "Spear");
+      case "SpearMace" -> new Card(Material.NETHERITE_SPEAR, "§5", "Spear Mace");
+      case "ElytraMace" -> new Card(Material.ELYTRA, "§d", "Elytra Mace");
+      case "SMP" -> new Card(Material.SHIELD, "§a", "SMP");
+      case "Crystal" -> new Card(Material.END_CRYSTAL, "§d", "Crystal");
+      case "Anchor" -> new Card(Material.RESPAWN_ANCHOR, "§5", "Anchor");
+      case "UHC" -> new Card(Material.LAVA_BUCKET, "§6", "UHC");
+      case "Cart" -> new Card(Material.TNT_MINECART, "§c", "Minecart");
+      case "Bow" -> new Card(Material.BOW, "§a", "Bow");
+      case "Gapple" -> new Card(Material.ENCHANTED_GOLDEN_APPLE, "§e", "Gapple");
+      case "Boxing" -> new Card(Material.IRON_SWORD, "§f", "Boxing");
+      case "Sumo" -> new Card(Material.SLIME_BALL, "§a", "Sumo");
+      case "Sand" -> new Card(Material.SAND, "§e", "Sand");
+      default -> new Card(Material.CHEST, "§f", kit);
+    };
+  }
+
+  static Material symbol(String name) {
+    return switch (name) {
+      case "Kit streaks" -> Material.FIREWORK_STAR;
+      case "Challenge", "Duels", "Wins" -> Material.IRON_SWORD;
+      case "Queue", "Queues", "Win Streak" -> Material.GOLDEN_SWORD;
+      case "Kills", "FFA" -> Material.DIAMOND_AXE;
+      case "Kill Streak" -> Material.BLAZE_POWDER;
+      case "Deaths" -> Material.SKELETON_SKULL;
+      case "KDR" -> Material.TARGET;
+      case "Party" -> Material.CHEST;
+      case "Private FFA", "Ranks" -> Material.NETHER_STAR;
+      case "Kit editor" -> Material.ANVIL;
+      case "Kit codes" -> Material.NAME_TAG;
+      case "Clans and wars" -> Material.RED_BANNER;
+      case "Leaderboards" -> Material.GOLD_BLOCK;
+      case "Settings" -> Material.COMPARATOR;
+      case "Random" -> Material.ENDER_PEARL;
+      case "Daily" -> Material.CLOCK;
+      case "Weekly" -> Material.SUNFLOWER;
+      case "All time" -> Material.BEACON;
+      default -> Material.MAP;
+    };
+  }
+
+  static Component styled(String line) {
+    return net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.legacySection()
+        .deserialize(line)
+        .decoration(net.kyori.adventure.text.format.TextDecoration.ITALIC, false);
+  }
+
   ItemStack icon(Material m, String name, String... lore) {
     ItemStack i = new ItemStack(m);
     var meta = i.getItemMeta();
-    meta.setDisplayName("§d" + name);
-    meta.setLore(Arrays.stream(lore).map(l -> "§7" + l).toList());
+    meta.displayName(styled((name.startsWith("§") ? "" : "§f") + name));
+    meta.lore(Arrays.stream(lore).map(l -> styled("§7" + l)).toList());
+    if (meta instanceof org.bukkit.inventory.meta.PotionMeta potion)
+      potion.setColor(Color.fromRGB(0x51bfff));
     meta.addItemFlags(ItemFlag.values());
     i.setItemMeta(meta);
     return i;
+  }
+
+  ItemStack hot(Material item, String name, String description) {
+    return icon(
+        item,
+        name.substring(0, 2)
+            + "§l"
+            + small(name.substring(2))
+            + " §8("
+            + "§7"
+            + small("Right click")
+            + "§8)",
+        description);
+  }
+
+  int kitSlot(int i, int total) {
+    int width = Math.min(7, total - (i / 7) * 7);
+    return slot(i) + (7 - width) / 2;
   }
 
   void bar(Player p) {
     var inv = p.getInventory();
     inv.clear();
     if (s(p).party != null) {
-      inv.setItem(0, icon(Material.NAME_TAG, "§aInvite", "Right click • Invite a player"));
-      inv.setItem(2, icon(Material.GOLDEN_SWORD, "§6Party fights", "Right click • Choose teams"));
-      inv.setItem(4, icon(Material.CHEST, "§6Members", "Right click • Manage party"));
-      inv.setItem(
-          6, icon(Material.COMPARATOR, "§fParty settings", "Right click • Access and teams"));
-      inv.setItem(8, icon(Material.RED_DYE, "§cLeave party", "Right click • Leave"));
+      inv.setItem(0, hot(Material.NAME_TAG, "§aInvite", "Invite a player"));
+      inv.setItem(2, hot(Material.GOLDEN_SWORD, "§6Party fights", "Choose teams"));
+      inv.setItem(4, hot(Material.CHEST, "§aParty hub", "Manage party"));
+      inv.setItem(6, hot(Material.COMPARATOR, "§fParty settings", "Access and teams"));
+      inv.setItem(8, hot(Material.RED_DYE, "§cLeave party", "Leave"));
     } else {
-      inv.setItem(0, icon(Material.IRON_SWORD, "§bDuels", "Right click • Challenge a player"));
-      inv.setItem(1, icon(Material.GOLDEN_SWORD, "§6Queue", "Right click • Ranked or unranked"));
-      inv.setItem(2, icon(Material.IRON_AXE, "§cFree for all", "Right click • Public and private"));
-      inv.setItem(4, icon(Material.CHEST, "§aParty", "Right click • Create a party"));
-      inv.setItem(6, icon(Material.PLAYER_HEAD, "§dProfile", "Right click • Stats and cosmetics"));
-      inv.setItem(7, icon(Material.COMPASS, "§eGuide", "Right click • Modes and commands"));
-      inv.setItem(8, icon(Material.COMPARATOR, "§fTools", "Right click • Kits and preferences"));
+      inv.setItem(0, hot(Material.IRON_SWORD, "§bDuels", "Challenge a player"));
+      inv.setItem(1, hot(Material.GOLDEN_SWORD, "§6Queue", "Pick a kit and find a fight"));
+      inv.setItem(2, hot(Material.IRON_AXE, "§cFree for all", "Public and private"));
+      inv.setItem(4, hot(Material.CHEST, "§aParty", "Create a party"));
+      inv.setItem(6, hot(Material.PLAYER_HEAD, "§dProfile", "Stats and cosmetics"));
+      inv.setItem(7, hot(Material.COMPASS, "§eGuide", "Modes and commands"));
+      inv.setItem(8, hot(Material.COMPARATOR, "§fTools", "Kits and preferences"));
     }
     inv.setHeldItemSlot(0);
   }
@@ -715,7 +810,8 @@ public final class DarkCore extends JavaPlugin implements Listener {
 
   void menu(Player p, String title) {
     Session a = s(p);
-    a.gui = Bukkit.createInventory(null, 54, "§5Dark §8• §f" + title);
+    a.queueView = null;
+    a.gui = Bukkit.createInventory(null, 54, "§8§l" + small(title));
     a.actions.clear();
     for (int i = 0; i < 54; i++)
       if (i % 9 == 0 || i % 9 == 8 || i < 9 || i >= 45)
@@ -743,7 +839,16 @@ public final class DarkCore extends JavaPlugin implements Listener {
     menu(p, title);
     for (int i = offset; i < Math.min(entries.size(), offset + 28); i++) {
       String k = entries.get(i);
-      button(p, slot(i - offset), Material.ENCHANTED_BOOK, k, () -> action.accept(k));
+      if (kits.base.containsKey(k) || k.equals("Sand")) {
+        Card card = kitCard(k);
+        button(
+            p,
+            kitSlot(i - offset, Math.min(28, entries.size() - offset)),
+            card.item,
+            card.title(),
+            () -> action.accept(k),
+            "§7Click to select " + card.name);
+      } else button(p, slot(i - offset), symbol(k), "§e" + k, () -> action.accept(k));
     }
     if (offset > 0)
       button(p, 47, Material.ARROW, "Previous", () -> page(p, title, entries, action, offset - 28));
@@ -839,23 +944,152 @@ public final class DarkCore extends JavaPlugin implements Listener {
                                 }))));
   }
 
+  record Leader(String name, int wins) {}
+
+  volatile Map<String, List<Leader>> kitLeaders = Map.of();
+
+  void updateLeaders() {
+    db.worker.execute(
+        () -> {
+          Map<String, List<Leader>> best = new HashMap<>();
+          db.data.forEach(
+              (path, value) -> {
+                if (!path.startsWith("queue-best/", 37)
+                    || path.length() < 49
+                    || path.charAt(36) != '/') return;
+                String name = db.get(path.substring(0, 37) + "name");
+                int n = db.num(path, 0);
+                if (name.isBlank() || n <= 0) return;
+                var rows = best.computeIfAbsent(path.substring(48), k -> new ArrayList<>());
+                rows.add(new Leader(name, n));
+                rows.sort(
+                    Comparator.comparingInt(Leader::wins).reversed().thenComparing(Leader::name));
+                if (rows.size() > 3) rows.remove(3);
+              });
+          kitLeaders = Map.copyOf(best);
+        });
+  }
+
+  ItemStack queueIcon(String k, int waiting, int playing, int streak, List<Leader> leaders) {
+    Card card = kitCard(k);
+    List<String> lore =
+        new ArrayList<>(
+            List.of(
+                "§e" + waiting + " §7" + small("In queue"),
+                "§e" + playing + " §7" + small("In fight"),
+                "",
+                "§6§l⚔ " + small("Best win streaks")));
+    String[] medals = {"§e", "§f", "§6"};
+    for (int i = 0; i < 3; i++)
+      lore.add(
+          medals[i]
+              + (i + 1)
+              + ".  "
+              + (i < leaders.size()
+                  ? leaders.get(i).name + "  §8·  §f" + leaders.get(i).wins
+                  : "§8—"));
+    lore.add("");
+    lore.add("§f" + small("Your streak") + "  §e" + streak);
+    lore.add("");
+    lore.add("§a➜ §7Click to join");
+    ItemStack result = icon(card.item, card.title(), lore.toArray(String[]::new));
+    if (playing > 1 && result.getMaxStackSize() > 1)
+      result.setAmount(Math.min(playing, result.getMaxStackSize()));
+    return result;
+  }
+
+  List<String> queueOrder() {
+    var order =
+        new ArrayList<>(
+            List.of(
+                "NethPot",
+                "UHC",
+                "DiaPot",
+                "SMP",
+                "Sword",
+                "Axe",
+                "Mace",
+                "Crystal",
+                "Spear",
+                "ElytraMace",
+                "SpearMace",
+                "Anchor",
+                "Gapple",
+                "Cart",
+                "Bow",
+                "Boxing",
+                "Sumo"));
+    order.retainAll(kits.base.keySet());
+    for (String k : kits.base.keySet()) if (!order.contains(k)) order.add(k);
+    return order;
+  }
+
+  void paintQueue(Player p) {
+    var gui = s(p).gui;
+    Map<String, Integer> waiting = new HashMap<>(), playing = new HashMap<>();
+    for (Session a : sessions.values()) {
+      if (a.state == State.QUEUE && a.room == null && !a.queue.isBlank())
+        waiting.merge(a.queue, 1, Integer::sum);
+      if (a.state == State.MATCH && a.room != null && a.room.mode.equals("duel"))
+        playing.merge(a.room.kit, 1, Integer::sum);
+    }
+    int i = 0;
+    for (String k : queueOrder()) {
+      int pos = kitSlot(i++, kits.base.size());
+      var item =
+          queueIcon(
+              k,
+              waiting.getOrDefault(k, 0),
+              playing.getOrDefault(k, 0),
+              stat(p, "queue-streak/" + k),
+              kitLeaders.getOrDefault(k, List.of()));
+      if (!item.equals(gui.getItem(pos))) gui.setItem(pos, item);
+    }
+  }
+
+  void joinKit(Player p, String k) {
+    Session a = s(p);
+    if (!free(p)) return;
+    if (a.party != null) {
+      tell(p, "Leave your party to join the solo queue.");
+      return;
+    }
+
+    if (catalog().values().stream().noneMatch(id -> allowed(id, k))) {
+      tell(p, "No arena is open for this kit.");
+      return;
+    }
+    p.closeInventory();
+    a.state = State.QUEUE;
+    a.queue = k;
+    a.kit = k;
+    p.getInventory().clear();
+    p.getInventory()
+        .setItem(
+            4,
+            hot(
+                Material.RED_DYE,
+                "§cLeave queue",
+                "Searching for a " + kitCard(k).name + " opponent"));
+    p.getInventory().setHeldItemSlot(4);
+    tell(p, "§aQueued §8• §f" + kitCard(k).name + " §8• §7/leave");
+  }
+
   void queue(Player p) {
-    if (s(p).party != null) return;
-    select(
-        p,
-        "Queue",
-        List.of("Ranked", "Unranked"),
-        mode ->
-            choose(
-                p,
-                k -> {
-                  p.closeInventory();
-                  Session a = s(p);
-                  a.state = State.QUEUE;
-                  a.queue = mode + ":" + k;
-                  a.kit = k;
-                  tell(p, "Queued • " + mode + " " + k + " • /leave");
-                }));
+    if (!free(p)) return;
+    if (s(p).party != null) {
+      tell(p, "Leave your party to join the solo queue.");
+      return;
+    }
+    menu(p, "Queue • Pick a kit");
+    Session a = s(p);
+    a.queueView = a.gui;
+    int i = 0;
+    for (String k : queueOrder()) {
+      int pos = kitSlot(i++, kits.base.size());
+      a.actions.put(pos, () -> joinKit(p, k));
+    }
+    paintQueue(p);
   }
 
   boolean capacity() {
@@ -874,6 +1108,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
           continue;
         }
         s(p).state = s(q).state = State.LOBBY;
+        s(p).queue = s(q).queue = "";
         start(
             Map.of(p, 0, q, 1),
             "duel",
@@ -888,12 +1123,18 @@ public final class DarkCore extends JavaPlugin implements Listener {
                                 : 1))
                 .orElse(-1),
             1,
-            k.startsWith("Ranked"));
+            true);
+        for (Player member : List.of(p, q)) if (s(member).room == null) home(member);
       }
   }
 
   void start(
-      Map<Player, Integer> teams, String mode, String kit, int design, int rounds, boolean ranked) {
+      Map<Player, Integer> teams,
+      String mode,
+      String kit,
+      int design,
+      int rounds,
+      boolean fromQueue) {
     if (!allowed(design, kit)
         || teams.size() < 2
         || new HashSet<>(teams.values()).size() < 2
@@ -918,7 +1159,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
     r.mode = mode;
     r.friendlyFire = mode.equals("war") && db.get("friendly-fire").equals("on");
     r.kit = kit;
-    r.ranked = ranked;
+    r.fromQueue = fromQueue;
     r.teams.putAll(teams);
     r.roundTarget = rounds / 2 + 1;
     r.design = design;
@@ -1090,12 +1331,18 @@ public final class DarkCore extends JavaPlugin implements Listener {
                   key(l, span + "current-wins"),
                   "0"));
         }
-        if (r.ranked) {
-          String k = "ELO " + r.kit;
-          int a = stat(w, k), b = stat(l, k), d = Rules.elo(a, b);
-          timeStat(w, k, d, false);
-          timeStat(l, k, -d, false);
-          db.batch(Map.of(key(w, k), "" + (a + d), key(l, k), "" + (b - d)));
+        if (r.fromQueue) {
+          String current = "queue-streak/" + r.kit, best = "queue-best/" + r.kit;
+          int next = stat(w, current) + 1;
+          db.batch(
+              Map.of(
+                  key(w, current),
+                  "" + next,
+                  key(w, best),
+                  "" + Math.max(next, stat(w, best)),
+                  key(l, current),
+                  "0"));
+          updateLeaders();
         }
       }
     }
@@ -1160,11 +1407,14 @@ public final class DarkCore extends JavaPlugin implements Listener {
       var r = findFFA(priv, k);
       button(
           p,
-          slot(i),
-          Material.IRON_SWORD,
-          k + " • " + (r == null ? 0 : r.teams.size()),
+          kitSlot(i, 18),
+          kitCard(k).item,
+          kitCard(k).title(),
           () -> enter(p, priv, id, k),
-          Terrain.ffa[i]);
+          "§f" + Terrain.ffa[i],
+          "§e" + (r == null ? 0 : r.teams.size()) + " §7players",
+          "",
+          "§aClick to play");
     }
   }
 
@@ -1301,7 +1551,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
   }
 
   int stat(Player p, String k) {
-    return db.num(key(p, k), k.startsWith("ELO") ? 1000 : 0);
+    return db.num(key(p, k), 0);
   }
 
   void inc(Player p, String k) {
@@ -2023,6 +2273,14 @@ public final class DarkCore extends JavaPlugin implements Listener {
         }
       return;
     }
+    if (a.state == State.QUEUE
+        && a.room == null
+        && !a.queue.isEmpty()
+        && p.getInventory().getHeldItemSlot() == 4
+        && e.getMaterial() == Material.RED_DYE) {
+      leave(p);
+      return;
+    }
     if (!free(p) || e.getItem() == null) return;
     int i = p.getInventory().getHeldItemSlot();
     if (a.party != null) {
@@ -2354,7 +2612,11 @@ public final class DarkCore extends JavaPlugin implements Listener {
   void tick() {
     ticks++;
     refreshHosts();
+    if (ticks % 10 == 0) updateLeaders();
     for (Player p : List.copyOf(sessions.keySet())) {
+      if (s(p).queueView != null
+          && s(p).queueView == s(p).gui
+          && p.getOpenInventory().getTopInventory().equals(s(p).gui)) paintQueue(p);
       Session a = s(p);
       if (a != null
           && !p.isDead()
@@ -2471,7 +2733,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
     String[] lines = {
       "§8§m                        ",
       "§6◆ §f" + p.getName(),
-      "§7  " + ranks[rank(p)],
+      "  " + rankColors[rank(p)] + ranks[rank(p)],
       " ",
       game ? "§b⚔ §f" + a.kit : "§b● §7Online  §f" + Bukkit.getOnlinePlayers().size(),
       game
@@ -2514,25 +2776,66 @@ public final class DarkCore extends JavaPlugin implements Listener {
     menu(p, p.getName());
     int i = 0;
     for (String k : List.of("Kills", "Deaths", "Wins", "Kill Streak", "Win Streak"))
-      button(p, slot(i++), Material.PAPER, k + " • " + stat(p, k), () -> leaders(p, k));
+      button(
+          p,
+          11 + i++,
+          symbol(k),
+          "§b§l" + small(k) + " §8• §f" + stat(p, k),
+          () -> leaders(p, k),
+          "Click for rankings");
     button(p, 31, Material.FIREWORK_STAR, "Cosmetics", () -> cosmetics(p));
     button(p, 30, Material.BEACON, "Leaderboards", () -> boards(p));
-    button(
-        p,
-        32,
-        Material.NETHER_STAR,
-        "Ranks",
-        () ->
-            select(p, "Ranks", List.of(ranks), name -> rankMenu(p, List.of(ranks).indexOf(name))));
+    button(p, 32, Material.NETHER_STAR, "Ranks", () -> ranksMenu(p));
+  }
+
+  void queueLeaders(Player p, String kit) {
+    menu(p, kitCard(kit).name + " • Streaks");
+    var leaders = kitLeaders.getOrDefault(kit, List.of());
+    for (int n = 0; n < leaders.size(); n++) {
+      Leader row = leaders.get(n);
+      s(p).gui
+          .setItem(
+              20 + 2 * n,
+              icon(
+                  Material.PLAYER_HEAD,
+                  "§e" + (n + 1) + ". §f" + row.name,
+                  "§7Best streak  §e" + row.wins));
+    }
+    s(p).gui
+        .setItem(
+            31,
+            queueIcon(
+                kit, queueCount(kit), fightCount(kit), stat(p, "queue-streak/" + kit), leaders));
+    s(p).actions.put(31, () -> joinKit(p, kit));
+    button(p, 45, Material.ARROW, "Back", () -> boards(p));
+  }
+
+  int queueCount(String k) {
+    return (int)
+        sessions.values().stream()
+            .filter(a -> a.room == null && a.state == State.QUEUE && a.queue.equals(k))
+            .count();
+  }
+
+  int fightCount(String k) {
+    return (int)
+        sessions.values().stream()
+            .filter(
+                a ->
+                    a.state == State.MATCH
+                        && a.room != null
+                        && a.room.mode.equals("duel")
+                        && k.equals(a.room.kit))
+            .count();
   }
 
   void boards(Player p) {
     select(
         p,
         "Leaderboard",
-        List.of("Kills", "Deaths", "Wins", "Kill Streak", "Win Streak", "KDR", "ELO"),
+        List.of("Kills", "Deaths", "Wins", "Kill Streak", "Win Streak", "KDR", "Kit streaks"),
         k -> {
-          if (k.equals("ELO")) choose(p, kit -> leaders(p, "ELO " + kit));
+          if (k.equals("Kit streaks")) choose(p, kit -> queueLeaders(p, kit));
           else leaders(p, k);
         });
   }
@@ -2542,7 +2845,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
         ? (db.num(id + "Kills", 0) < 10
             ? 0
             : db.num(id + "Kills", 0) / (double) Math.max(1, db.num(id + "Deaths", 0)))
-        : db.num(id + k, k.startsWith("ELO") ? 1000 : 0);
+        : db.num(id + k, 0);
   }
 
   void leaders(Player p, String k) {
@@ -2602,30 +2905,92 @@ public final class DarkCore extends JavaPlugin implements Listener {
           });
   }
 
-  void rankMenu(Player p, int i) {
-    menu(p, ranks[i]);
-    int j = 0;
-    for (String perk :
-        List.of(
-            "All combat kits",
-            "Party size " + new int[] {8, 12, 16, 24}[i],
-            "Layouts " + new int[] {1, 2, 3, 5}[i],
-            "Kill particles")) s(p).gui.setItem(slot(j++), icon(Material.ENCHANTED_BOOK, perk));
-    if (i > 0) {
-      s(p).gui.setItem(21, icon(Material.BEACON, "Create clans"));
-      s(p).gui.setItem(22, icon(Material.NETHER_STAR, "Private FFA"));
+  record Perk(Material item, String title, String detail) {}
+
+  List<Perk> benefits(int i) {
+    int size = new int[] {8, 12, 16, 24}[i],
+        layouts = new int[] {1, 2, 3, 5}[i],
+        effects = new int[] {1, 5, 15, 20}[i];
+    List<Perk> list =
+        new ArrayList<>(
+            List.of(
+                new Perk(Material.DIAMOND_SWORD, "Combat kits", "Play all 17 kits."),
+                new Perk(
+                    Material.CHEST,
+                    "Party size",
+                    "Bring up to §f" + size + " players§7 including you."),
+                new Perk(
+                    Material.ANVIL,
+                    "Kit layouts",
+                    "Save §f" + layouts + " layout" + (layouts == 1 ? "" : "s") + "§7 per kit."),
+                new Perk(
+                    Material.FIREWORK_STAR,
+                    "Cosmetics",
+                    "Choose from §f" + effects + "§7 options per category.")));
+    if (i >= 1) {
+      list.add(new Perk(Material.CYAN_BANNER, "Clan leader", "Create a clan and lead your team."));
+      list.add(
+          new Perk(
+              Material.NETHER_STAR, "Private FFA", "Host a private arena and invite friends."));
     }
-    if (i >= 2) s(p).gui.setItem(23, icon(Material.FEATHER, "Lobby flight"));
+    if (i >= 2) {
+      list.add(new Perk(Material.FEATHER, "Lobby flight", "Double jump to fly at spawn."));
+      list.add(new Perk(Material.DRAGON_HEAD, "Lobby pet", "Toggle a floating dragon companion."));
+      list.add(
+          new Perk(Material.NAME_TAG, "Victory message", "Write a custom duel victory message."));
+    }
+    if (i == 3)
+      list.add(new Perk(Material.BELL, "Join announcement", "Everyone sees when you join."));
+    return list;
+  }
+
+  void ranksMenu(Player p) {
+    menu(p, "Ranks • Compare perks");
+    for (int i = 0; i < 4; i++) {
+      int tier = i;
+      button(
+          p,
+          19 + i * 2,
+          badges[i],
+          rankColors[i] + "§l" + small(ranks[i]),
+          () -> rankMenu(p, tier),
+          rank(p) == i ? "§aYour rank" : "§7" + benefits(i).size() + " benefits",
+          "",
+          "§fClick to view perks");
+    }
+  }
+
+  void rankMenu(Player p, int i) {
+    String color = rankColors[i];
+    menu(p, ranks[i] + " • Perks");
+    Inventory gui = s(p).gui;
+    gui.setItem(
+        4,
+        icon(
+            badges[i],
+            color + "§l" + small(ranks[i]),
+            rank(p) == i
+                ? "§aYour rank"
+                : rank(p) > i ? "§aIncluded in your rank" : "§7Rank preview"));
+    var perks = benefits(i);
+    for (int n = 0; n < perks.size(); n++) {
+      Perk perk = perks.get(n);
+      int row = n / 5, width = Math.min(5, perks.size() - row * 5);
+      gui.setItem(
+          22 + row * 9 - width / 2 + n % 5,
+          icon(perk.item, color + "§l" + small(perk.title), "", "§f" + perk.detail));
+    }
+    button(p, 45, Material.ARROW, "§fAll ranks", () -> ranksMenu(p), "Compare every rank");
     String u = getConfig().getString("store", "");
-    button(
-        p,
-        40,
-        Material.EMERALD,
-        u.startsWith("https://") ? "Store" : "Store offline",
-        () -> {
-          if (u.startsWith("https://"))
-            p.sendMessage(Component.text("§dOpen store").clickEvent(ClickEvent.openUrl(u)));
-        });
+    if (u.startsWith("https://"))
+      button(
+          p,
+          40,
+          Material.EMERALD,
+          "§aStore",
+          () -> p.sendMessage(Component.text("Open store").clickEvent(ClickEvent.openUrl(u))),
+          "Open the store link in chat");
+    else gui.setItem(40, icon(Material.GRAY_DYE, "§7Store offline", "Purchases are unavailable."));
   }
 
   void duelMenu(Player p) {
@@ -2642,7 +3007,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
   void guide(Player p) {
     String[][] pages = {
       {"Duels", "Choose a player, kit, arena and rounds.", "duel"},
-      {"Queues", "Pick ranked or unranked, then a kit.", "queue"},
+      {"Queues", "Pick a kit to find an opponent.", "queue"},
       {"FFA", "Pick a kit. Leave the central safe zone.", "ffa"},
       {"Private FFA", "Jigar+ or invitation. Use /pa name.", "pa"},
       {"Party", "Invite friends, then choose a split.", "party"},
@@ -2661,8 +3026,8 @@ public final class DarkCore extends JavaPlugin implements Listener {
       button(
           p,
           slot(i++),
-          Material.BOOK,
-          a[0],
+          symbol(a[0]),
+          "§e" + small(a[0]),
           () -> {
             menu(p, a[0]);
             button(
@@ -2879,7 +3244,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
       npc(
           15,
           new int[] {-8, -3, 3, 8}[i],
-          "§6§l" + ranks[i].toUpperCase(Locale.ROOT),
+          rankColors[i] + "§l" + small(ranks[i]),
           Material.NETHER_STAR,
           new String[] {"IRON", "GOLDEN", "DIAMOND", "NETHERITE"}[i],
           p -> rankMenu(p, j));
@@ -3185,7 +3550,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
           }
           Bukkit.broadcastMessage(
               tag(p)
-                  + "§5"
+                  + rankColors[rank(p)]
                   + ranks[rank(p)]
                   + " §f"
                   + p.getName()
@@ -3353,6 +3718,29 @@ public final class DarkCore extends JavaPlugin implements Listener {
     Rules.require(
         Alerts.valid("https://discord.com/api/webhooks/123/abc_DEF")
             && !Alerts.valid("https://discord.com.example.org/api/webhooks/123/abc"));
+    Rules.require(
+        queueOrder().size() == 17
+            && queueOrder().getFirst().equals("NethPot")
+            && kits.base.keySet().containsAll(queueOrder()));
+    Set<Material> symbols = new HashSet<>();
+    Set<Integer> positions = new HashSet<>();
+    for (String k : kits.base.keySet()) {
+      ItemStack card = queueIcon(k, 2, 4, 3, List.of(new Leader("Pilot", 7)));
+      Rules.require(
+          card.hasItemMeta()
+              && card.getItemMeta().getLore().size() == 11
+              && symbols.add(card.getType()));
+      Rules.require(positions.add(kitSlot(positions.size(), kits.base.size())));
+    }
+    Rules.require(
+        kitCard("NethPot").item == Material.NETHERITE_SWORD
+            && new HashSet<>(List.of(rankColors)).size() == 4);
+    for (int i = 0; i < 4; i++) {
+      Rules.require(npcs.get(8 + i).title.startsWith(rankColors[i]));
+      for (Perk perk : benefits(i))
+        Rules.require(perk.item != Material.ENCHANTED_BOOK && !perk.detail.isBlank());
+    }
+    getLogger().info("QUEUE UI PASS • 17 unique icons and slots, four rank colors and perk sets");
     Rules.require(kits.base.size() == 17 && templates.size() == 190 && combat != null);
     kits.base.forEach(
         (k, v) -> {
@@ -3601,14 +3989,14 @@ public final class DarkCore extends JavaPlugin implements Listener {
   void timeStat(Player p, String k, int delta, boolean max) {
     for (String name : List.of("Daily", "Weekly")) {
       String key = key(p, period(name) + k);
-      int current = db.num(key, k.startsWith("ELO") ? 1000 : 0);
+      int current = db.num(key, 0);
       db.put(key, max ? Math.max(delta, current) : current + delta);
     }
   }
 
   void holograms() {
     var kitFields = new ArrayList<>(List.of("Kill Streak", "Win Streak", "KDR", "Deaths"));
-    kits.base.keySet().forEach(k -> kitFields.add("ELO " + k));
+    kits.base.keySet().forEach(k -> kitFields.add("queue-best/" + k));
     var boards =
         List.of(List.of("Kills"), List.of("Wins", "Clan kills", "War wins", "War rate"), kitFields);
     for (int i = 0; i < boards.size(); i++) {
@@ -3642,6 +4030,9 @@ public final class DarkCore extends JavaPlugin implements Listener {
                                 : 100.0
                                     * db.num("warwins/" + c, 0)
                                     / Math.max(1, db.num("wars/" + c, 0)));
+                } else if (field.startsWith("queue-best/")) {
+                  for (Leader row : kitLeaders.getOrDefault(field.substring(11), List.of()))
+                    scores.put(row.name, (double) row.wins);
                 } else
                   db.data.forEach(
                       (k, v) -> {
@@ -3657,7 +4048,13 @@ public final class DarkCore extends JavaPlugin implements Listener {
                         .limit(3)
                         .toList();
                 StringBuilder lines =
-                    new StringBuilder("§6§l" + field.toUpperCase(Locale.ROOT) + " §8• §fTOP 3");
+                    new StringBuilder(
+                        "§6§l"
+                            + (field.startsWith("queue-best/")
+                                ? kitCard(field.substring(11)).name.toUpperCase(Locale.ROOT)
+                                    + " STREAK"
+                                : field.toUpperCase(Locale.ROOT))
+                            + " §8• §fTOP 3");
                 if (top.isEmpty()) lines.append("\n§7Season open");
                 for (String id : top)
                   lines
