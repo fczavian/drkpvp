@@ -1,5 +1,5 @@
 name: DarkCore
-version: 0.6.0
+version: 1.0.0-rc1
 main: dark.DarkCore
 api-version: '1.21.11'
 depend: [CombatCore, LuckPerms]
@@ -38,3 +38,10 @@ commands:
   darkcheck: {}
   freeze: {}
   vanish: {}
+permissions:
+  darkcore.kiteditor.admin: {default: false}
+  darkcore.kiteditor.reset: {default: false}
+  darkcore.stats.kills.count: {default: true}
+  darkcore.stats.deaths.count: {default: true}
+  darkcore.stats.wins.count: {default: true}
+  darkcore.stats.losses.count: {default: true}

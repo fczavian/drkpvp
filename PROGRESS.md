@@ -1,8 +1,12 @@
-# Dark PvP • 0.6.0 private release
+# Dark PvP • 1.0.0-rc1 private release
 
-Download the complete [test release](https://github.com/fczavian/drkpvp/releases/tag/v0.6.0-test). Read [installation](README.md), [world files](MAPS.md), [staff enrollment](RANK_PERMISSIONS.md) and [player acceptance](TESTS.md). Keep the server private. No real account, external webhook or storefront was used.
+Download the complete [test release](https://github.com/fczavian/drkpvp/releases/tag/v1.0.0-rc1). Read [installation](README.md), [world files](MAPS.md), [staff enrollment](RANK_PERMISSIONS.md) and [player acceptance](TESTS.md). Keep the server private. No real account, external webhook or storefront was used.
 
-The [Paper check](reports/paper-final.txt) uses the packaged lobby. The previous 0.5.0 [migration run](reports/release-paper.txt) tests the previous stock lobby on Java 25. Confirm client appearance with the checks in TESTS.md.
+## RC1
+
+See [upgrade](HOTFIX.md) and [permissions](DARKCORE_PERMISSIONS.md). The editor includes owner-only displays, five supply pages for four custom modes, a free compatible-book anvil and two-step scoped or global reset. Stats permissions are independent. Per-kit counters and losses start when this update is installed. Historical losses cannot be inferred reliably. Win rate uses recorded wins and losses.
+
+The world exporter and live generator share block runs. Designs are procedural variants using common landmark families. The editor is decorated on entry. See [Paper run](reports/paper-final.txt) and [earlier migration run](reports/release-paper.txt). Real multiplayer, visual review in vanilla, high concurrency, external authentication and large database reset latency still need validation. Reset commits synchronously and may briefly stall the server on large databases.
 
 ## Implementation since 0.1.0
 
@@ -24,7 +28,13 @@ The [Paper check](reports/paper-final.txt) uses the packaged lobby. The previous
 ## Evidence
 
 - [Gradle](reports/build.txt) includes 100 synthetic profiles and 1,700 ratings written and reopened, failed database initialization, staff MFA, role limits, rating symmetry and layout tests.
-- [World checks](reports/worlds.txt) cover 22,512 chunks across seven worlds. The Paper check changes one UHC arena and checks another inside Duels, plus spawn floors in all other modes.
+- [World checks](reports/worlds.txt) cover 22,588 chunks across seven worlds. The Paper check changes one UHC arena and checks another inside Duels, plus spawn floors in all other modes.
 - [Security checks](reports/security.txt) exercised eight invalid local fixtures. [Archive and migration checks](reports/verify.txt) include UUID migration collision and backup checks. [Status](reports/status.txt) records the two protocol 774 responses.
 - [Paper](reports/paper-final.txt) covers the seven-world build. [Velocity](reports/proxy-final.txt) and protocol status are from the previous proxy test. Cloud refused the Mojang public-key request. Player authentication remains unverified.
 - The launch profile is private, with no production domain, checkout or Discord endpoint. Before public deployment verify host connectivity, actual account logins, reserves and team damage, guest expiry, GUI operation, Grim alerts, failure recovery and the 100-player spark target. [TESTS.md](TESTS.md) is the owner checklist.
+
+## Verification details
+
+The full plugin-stack run in paper-final.txt covers the corrected chunk lifecycle. The full and reduced plugin runs use the same release JAR. The [reduced Paper check](reports/reduced-paper.txt) includes explicit SQLite initialization with the updated Sumo gates and CombatCore, LuckPerms, PlaceholderAPI and TAB. The original cold migration run includes a temporary watchdog report while the console diagnostic loads a fresh chunk. Online service failures are recorded in the logs.
+
+Run python3 check_scenes.py after building and copying the JAR into server/plugins. It checks the 188 combat scene resources against the shipped templates, clearance of central spawn areas and all 553 embedded Anvil files against the disk export. The check found an overhead structure crossing the Sumo spawn area. RC1 moves those gates beyond the ring. The rendered Greenvale preview uses a simple material palette and differs from the vanilla client.

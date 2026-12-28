@@ -84,6 +84,10 @@ class Kits {
   }
 
   String encode(String kit, ItemStack[] items) {
+    if (Set.of("Crystal", "Anchor", "Mace", "Spear").contains(kit)) {
+      byte[] raw = ItemStack.serializeItemsAsBytes(items);
+      return raw.length <= 65536 ? "v2." + Base64.getEncoder().encodeToString(raw) : null;
+    }
     boolean[] used = new boolean[41];
     List<String> out = new ArrayList<>();
     for (ItemStack item : base.get(kit))
@@ -100,6 +104,13 @@ class Kits {
 
   ItemStack[] load(String kit, String layout) {
     ItemStack[] a = base.get(kit), out = new ItemStack[41];
+    if (layout.startsWith("v2.") && Set.of("Crystal", "Anchor", "Mace", "Spear").contains(kit)) {
+      ItemStack[] saved =
+          ItemStack.deserializeItemsFromBytes(Base64.getDecoder().decode(layout.substring(3)));
+      for (int i = 0; i < saved.length; i++)
+        if (saved[i] != null && saved[i].getType().isAir()) saved[i] = null;
+      return saved.length == 41 ? saved : load(kit, "");
+    }
     if (layout.contains("@")) {
       boolean[] consumed = new boolean[41];
       for (String entry : layout.split(",")) {

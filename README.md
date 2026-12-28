@@ -1,7 +1,7 @@
-# Dark PvP • 0.6.0 private test release
+# Dark PvP • 1.0.0-rc1 private test release
 
 See [upgrade instructions](HOTFIX.md) if updating an existing server.
-[Full private distribution](https://github.com/fczavian/drkpvp/releases/tag/v0.6.0-test) · [World files](server) · [Map index](MAPS.md) · [Results](PROGRESS.md)
+[Full private distribution](https://github.com/fczavian/drkpvp/releases/tag/v1.0.0-rc1) · [World files](server) · [Map index](MAPS.md) · [Results](PROGRESS.md)
 
 Use the release ZIP or test-bundle branch for installation. The main branch includes source, configuration and world masters. The distribution also contains runtime binaries and the prepared LuckPerms groups.
 
@@ -47,11 +47,11 @@ Gradle 8.14.3 and a Java 21 JDK build DarkCore. Run Paper once first to populate
 A premium rename keeps the authenticated Mojang UUID. A new offline name creates a separate identity. Verify ownership and UUIDs independently and stop both services before using `python3 transfer.py OLD_UUID NEW_UUID`. This preview prints a confirmation phrase for the selected pair. Require staff review, back up all stores and only then repeat with the quoted confirmation argument. Existing destinations are rejected. The tool copies a safety backup and rewrites DarkCore references, including penalties and immutable code ownership, in one transaction with an audit record. It does not change passwords, proxy data, LuckPerms membership or CombatCore. Coordinate those separately with their supported administration tools. Do not grant access to a new identity until all stores agree.
 
 
-## Changes for 0.6.0
+## Changes for 1.0.0-rc1
 
 - Run python3 check_worlds.py, python3 security_checks.py and python3 verify.py at the extracted bundle root. security_checks.py uses temporary copies. Keep the original ZIP as a clean baseline.
 - Updating from earlier releases requires a separate directory and an offline backup. Restore the existing identity stores, permissions, player data and DarkCore database there. Keep secrets and database contents private. Compare custom kits and rules before switching. Do not replace a live LuckPerms store with the test fixture.
-- In /dadmin select Capture official kit, select the kit and a layout slot, arrange the items in the private creative editor, right click green and confirm. /spawn cancels. An official capture is a database override. Layouts store placement only. Retest all kits and old codes after replacements.
+- [Permission reference](DARKCORE_PERMISSIONS.md) and [editor, upgrade and reset guide](HOTFIX.md). Custom inventory layouts are supported for Crystal, Anchor, Mace and Spear. Other kits preserve official gear.
 - /clan offers separate tags and a fighter/reserve roster. Leaders are always on their side. The smaller available lineup determines equal team size. /dadmin → Staff tools accepts two names to rename a clan. The 10-minute rematch block persists across reboots.
 - Use /stats → Cosmetics for kill particles, trails and death messages. Hall displays show the top three for per-kit queue streaks and clan rankings. Empty podiums show Open until players earn scores.
 - Keep store and Discord disabled until authorized credentials and a compliant storefront are available. Verify the current Minecraft Usage Guidelines before selling any perk. No payment provider or webhook was contacted.

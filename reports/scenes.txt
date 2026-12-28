@@ -1,0 +1,1 @@
+PASS 188 scene resources and spawn clearances, 553 embedded arena files

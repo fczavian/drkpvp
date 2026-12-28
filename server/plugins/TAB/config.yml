@@ -4,7 +4,7 @@ header-footer:
     default:
       header:
         - ""
-        - "&6&lDARK &b&lPVP"
+        - "&#9D72FF&lDARK &f&lPVP"
         - "&8&m          &r &fMOON COURT &8&m          "
         - "&7Online &f%online%   &8•   &7Ping &a%ping% ms"
         - ""
