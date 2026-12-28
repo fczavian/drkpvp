@@ -1,5 +1,5 @@
 name: DarkCore
-version: 1.0.0-rc1
+version: 1.0.0-rc2
 main: dark.DarkCore
 api-version: '1.21.11'
 depend: [CombatCore, LuckPerms]

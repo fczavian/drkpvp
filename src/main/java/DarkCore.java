@@ -685,7 +685,15 @@ public final class DarkCore extends JavaPlugin implements Listener {
 
   void podium(Host statue, String champion, String caption) {
     applyProfile(statue.body, champion.isEmpty() ? null : Bukkit.getPlayerExact(champion));
-    statue.tag.setText("§6§l" + caption + "\n§7Top kills");
+    statue.tag.text(
+        styled(
+            "§f"
+                + caption
+                + "\n"
+                + heading(
+                    caption.startsWith("#1")
+                        ? "§6Top kills"
+                        : caption.startsWith("#2") ? "§7Top kills" : "§cTop kills")));
   }
 
   void home(Player p) {
@@ -862,6 +870,67 @@ public final class DarkCore extends JavaPlugin implements Listener {
       case "All time" -> Material.BEACON;
       default -> Material.MAP;
     };
+  }
+
+  // Headings use the same vanilla glyphs as kit cards. Leave player text and values intact.
+  static String heading(String label) {
+    int start, end;
+    switch (label.charAt(1)) {
+      case 'a' -> {
+        start = 0x72FFAE;
+        end = 0x2DDECA;
+      }
+      case 'b' -> {
+        start = 0x89FAFF;
+        end = 0x639AFF;
+      }
+      case 'c' -> {
+        start = 0xFFAC78;
+        end = 0xFF5680;
+      }
+      case '6' -> {
+        start = 0xFFE986;
+        end = 0xFF983C;
+      }
+      case 'e' -> {
+        start = 0xFFF6B0;
+        end = 0xFFCA58;
+      }
+      case '7' -> {
+        start = 0xE2E8F0;
+        end = 0x9BAAC1;
+      }
+      case 'f' -> {
+        start = 0xF6FAFF;
+        end = 0xB6C8FF;
+      }
+      default -> {
+        start = 0xA582FF;
+        end = 0xFFA4E4;
+      }
+    }
+    String name = small(ChatColor.stripColor(label));
+    StringBuilder result = new StringBuilder();
+    for (int i = 0; i < name.length(); i++) {
+      char letter = name.charAt(i);
+      if (letter == ' ') {
+        result.append(letter);
+        continue;
+      }
+      double t = i / (double) Math.max(1, name.length() - 1);
+      result.append("§x");
+      for (int shift = 16; shift >= 0; shift -= 8) {
+        int channel =
+            (int) Math.round(((start >> shift) & 255) * (1 - t) + ((end >> shift) & 255) * t);
+        result
+            .append('§')
+            .append(Character.forDigit(channel >> 4, 16))
+            .append('§')
+            .append(Character.forDigit(channel & 15, 16));
+      }
+      result.append("§l").append(letter);
+    }
+    return result.toString();
   }
 
   static Component styled(String line) {
@@ -2013,7 +2082,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
               t.setShadowed(true);
               t.setDefaultBackground(false);
               t.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
-              t.setText(label + "\n§7" + hint);
+              t.text(styled(heading(label) + "\n§7" + small(hint)));
               t.setBrightness(new Display.Brightness(15, 15));
             });
     p.showEntity(this, d);
@@ -3457,7 +3526,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
     if (a.board == null) {
       a.board = Bukkit.getScoreboardManager().getNewScoreboard();
       Objective obj =
-          a.board.registerNewObjective("dark", Criteria.DUMMY, "§x§9§d§7§2§f§f§lDARK §f§lPVP");
+          a.board.registerNewObjective("dark", Criteria.DUMMY, styled(heading("§dDark PvP")));
       obj.numberFormat(io.papermc.paper.scoreboard.numbers.NumberFormat.blank());
       obj.setDisplaySlot(DisplaySlot.SIDEBAR);
       for (int i = 0; i < lines.length; i++) {
@@ -3870,7 +3939,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
           d.setLineWidth(220);
           d.setViewRange(0.75f);
           d.setBrightness(new Display.Brightness(15, 15));
-          d.setText(text);
+          d.text(styled(text));
         });
   }
 
@@ -3903,7 +3972,8 @@ public final class DarkCore extends JavaPlugin implements Listener {
                 eq.setItemInOffHand(
                     new ItemStack(z == -18 ? Material.TOTEM_OF_UNDYING : Material.SHIELD));
             });
-    var tag = sign(loc.clone().add(0, 2.23, 0), title + "\n§fRight click");
+    if (z != -18) title = heading(title);
+    var tag = sign(loc.clone().add(0, 2.23, 0), title + "\n§7" + small("Right click"));
     Host host = new Host(body, tag, action, title);
     hosts.put(body.getUniqueId(), host);
     npcs.add(host);
@@ -3956,7 +4026,11 @@ public final class DarkCore extends JavaPlugin implements Listener {
                 applyProfile(m, p);
                 m.getEquipment().setItemInMainHand(new ItemStack(Material.NETHER_STAR));
               });
-      var tag = sign(h.tag.getLocation(), h.title + " §f" + p.getName() + "\n§7View perks", false);
+      var tag =
+          sign(
+              h.tag.getLocation(),
+              h.title + " §f" + p.getName() + "\n§7" + small("View perks"),
+              false);
       Host mirror = new Host(body, tag, h.action, h.title);
       list.add(mirror);
       hosts.put(body.getUniqueId(), mirror);
@@ -4020,8 +4094,9 @@ public final class DarkCore extends JavaPlugin implements Listener {
               + "\n§f"
               + counts[i]
               + " §7"
-              + (i == 2 ? "queued" : counts[i] == 1 ? "player" : "players");
-      if (!label.equals(h.tag.getText())) h.tag.setText(label);
+              + small(i == 2 ? "queued" : counts[i] == 1 ? "player" : "players");
+      Component next = styled(label);
+      if (!next.equals(h.tag.text())) h.tag.text(next);
     }
   }
 
@@ -4537,7 +4612,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
         kitCard("NethPot").item == Material.NETHERITE_SWORD
             && new HashSet<>(List.of(rankColors)).size() == 4);
     for (int i = 0; i < 4; i++) {
-      Rules.require(npcs.get(8 + i).title.startsWith(rankColors[i]));
+      Rules.require(npcs.get(8 + i).title.equals(heading(rankColors[i] + ranks[i])));
       for (Perk perk : benefits(i))
         Rules.require(perk.item != Material.ENCHANTED_BOOK && !perk.detail.isBlank());
     }
@@ -4609,16 +4684,25 @@ public final class DarkCore extends JavaPlugin implements Listener {
               && at.clone().add(0, 1, 0).getBlock().isPassable()
               && at.subtract(0, 1, 0).getBlock().getType().isSolid());
     }
+    for (int i = 0; i < 13; i++) {
+      Component first = npcs.get(i).tag.text();
+      Rules.require(
+          first.equals(styled(npcs.get(i).title + "\n§7" + small("Right click")))
+              || i >= 1 && i <= 5);
+      Rules.require(npcs.get(i).title.startsWith("§x"));
+    }
+    Rules.require(heading("§bDuels").endsWith("§lꜱ"));
+    getLogger().info("GRADIENT HEADINGS PASS");
     var testBoard = Bukkit.getScoreboardManager().getNewScoreboard();
     var demo = testBoard.registerNewObjective("practice", Criteria.DUMMY, "Dark PvP");
     demo.numberFormat(io.papermc.paper.scoreboard.numbers.NumberFormat.blank());
     Rules.require(demo.numberFormat() != null);
     getLogger().info("MOON COURT PASS 16 live mannequins, 19 displays and clear pedestals");
     var statue = npcs.get(13);
-    String original = statue.tag.getText();
+    Component original = statue.tag.text();
     podium(statue, "opite", "#1 opite");
     Rules.require(statue.tag.getText().contains("#1 opite"));
-    statue.tag.setText(original);
+    statue.tag.text(original);
     for (int x = -35; x <= 35; x++)
       for (int z = -35; z <= 35; z++) Rules.require(!hub.getBlockAt(x, 64, z).isEmpty());
     Rules.require(safeSpawn().getBlock().isPassable() && hub.getBlockAt(0, 66, -6).isPassable());
@@ -4882,12 +4966,14 @@ public final class DarkCore extends JavaPlugin implements Listener {
                         .toList();
                 StringBuilder lines =
                     new StringBuilder(
-                        "§6§l"
-                            + (field.startsWith("queue-best/")
-                                ? kitCard(field.substring(11)).name.toUpperCase(Locale.ROOT)
-                                    + " STREAK"
-                                : field.toUpperCase(Locale.ROOT))
-                            + " §8• §fTOP 3");
+                        heading(
+                                "§d"
+                                    + (field.startsWith("queue-best/")
+                                        ? kitCard(field.substring(11)).name.toUpperCase(Locale.ROOT)
+                                            + " STREAK"
+                                        : field.toUpperCase(Locale.ROOT)))
+                            + " §8• §f"
+                            + small("Top 3"));
                 if (top.isEmpty()) lines.append("\n§7Season open");
                 for (String id : top)
                   lines
@@ -4914,8 +5000,8 @@ public final class DarkCore extends JavaPlugin implements Listener {
                             podium(statue, champion, caption);
                           }
                         }
-                      if (display.isValid() && !lines.toString().equals(display.getText()))
-                        display.setText(lines.toString());
+                      Component next = styled(lines.toString());
+                      if (display.isValid() && !next.equals(display.text())) display.text(next);
                     });
               },
               40 + index * 10,

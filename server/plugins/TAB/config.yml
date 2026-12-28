@@ -4,13 +4,13 @@ header-footer:
     default:
       header:
         - ""
-        - "&#9D72FF&lDARK &f&lPVP"
-        - "&8&m          &r &fMOON COURT &8&m          "
-        - "&7Online &f%online%   &8•   &7Ping &a%ping% ms"
+        - "&#A582FF&lᴅ&#B287FB&lᴀ&#BF8CF7&lʀ&#CC91F3&lᴋ &#E59AEC&lᴘ&#F29FE8&lᴠ&#FFA4E4&lᴘ"
+        - "&8&m          &r &#BED1FFᴍ&#B8D6FFᴏ&#B2DAFFᴏ&#ACDFFFɴ &#A1E8FFᴄ&#9BECFFᴏ&#95F1FFᴜ&#8FF5FFʀ&#89FAFFᴛ &8&m          "
+        - "&7ᴏɴʟɪɴᴇ &f%online%   &8•   &7ᴘɪɴɢ &#72FFAE%ping% ms"
         - ""
       footer:
         - ""
-        - "&b/queue  &8•  &6/party  &8•  &f/guide"
+        - "&#FFCB68/queue  &8·  &#72FFAE/party  &8·  &#ABC6FF/guide"
         - ""
 tablist-name-formatting:
   enabled: true

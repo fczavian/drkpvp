@@ -5,14 +5,14 @@ _DEFAULT_:
   tabsuffix: " &8· &7%ping%ms"
   tagsuffix: "%luckperms-suffix%"
 default:
-  tabprefix: "&7Naya Banda &8· &f"
-  tagprefix: "&7Naya Banda &f"
+  tabprefix: "&#E2E8F0ɴ&#DAE1EBᴀ&#D2DAE6ʏ&#CAD3E0ᴀ &#BBC6D6ʙ&#B3BFD1ᴀ&#ABB8CBɴ&#A3B1C6ᴅ&#9BAAC1ᴀ &8· &f"
+  tagprefix: "&#E2E8F0ɴ&#DAE1EBᴀ&#D2DAE6ʏ&#CAD3E0ᴀ &#BBC6D6ʙ&#B3BFD1ᴀ&#ABB8CBɴ&#A3B1C6ᴅ&#9BAAC1ᴀ &f"
 jigar:
-  tabprefix: "&aJigar &8· &f"
-  tagprefix: "&aJigar &f"
+  tabprefix: "&#72FFAEᴊ&#61F7B5ɪ&#50EEBCɢ&#3EE6C3ᴀ&#2DDECAʀ &8· &f"
+  tagprefix: "&#72FFAEᴊ&#61F7B5ɪ&#50EEBCɢ&#3EE6C3ᴀ&#2DDECAʀ &f"
 ustaad:
-  tabprefix: "&bUstaad &8· &f"
-  tagprefix: "&bUstaad &f"
+  tabprefix: "&#89FAFFᴜ&#81E7FFꜱ&#7AD4FFᴛ&#72C0FFᴀ&#6BADFFᴀ&#639AFFᴅ &8· &f"
+  tagprefix: "&#89FAFFᴜ&#81E7FFꜱ&#7AD4FFᴛ&#72C0FFᴀ&#6BADFFᴀ&#639AFFᴅ &f"
 baadshah:
   tabprefix: "%animation:DarkCrown%"
   tagprefix: "%animation:DarkCrown%"
