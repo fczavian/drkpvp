@@ -34,9 +34,9 @@ def validate(master,template,dx=0,dz=0):
 if __name__=='__main__':
     templates=sorted((root/'plugins/DarkCore/templates').glob('*.bin'))
     require(len(templates)==190,'Expected 190 snapshots')
-    require(set(d.name for d in (root/'worlds').iterdir())=={m for m,*_ in layout(templates)},'Unexpected worlds')
-    count=sum(validate(root/'worlds'/mode,t,x,z) for mode,t,x,z in layout(templates))
-    paths=sorted(f for d in ('worlds','plugins/DarkCore/templates') for f in (root/d).rglob('*') if f.is_file())
+    require(set(d.name for d in root.iterdir() if (d/'level.dat').exists() and (d.name=='Lobby' or (d/'darkcore.arena').exists()))=={m for m,*_ in layout(templates)},'Unexpected worlds')
+    count=sum(validate(root/mode,t,x,z) for mode,t,x,z in layout(templates))
+    paths=sorted(f for d in ('Duels', 'Party', 'ClanWars', 'Editor', 'FFA', 'PrivateFFA', 'Lobby', 'plugins/DarkCore/templates') for f in (root/d).rglob('*') if f.is_file())
     manifest=''.join(hashlib.sha256(f.read_bytes()).hexdigest()+'  '+str(f.relative_to(root))+'\n' for f in paths)
     dst=root/'worlds.sha256'
     if '--index' in sys.argv:dst.write_text(manifest)

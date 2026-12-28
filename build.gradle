@@ -22,3 +22,9 @@ tasks.register('offlineChecks',JavaExec) {
     mainClass = 'dark.OfflineChecks'
 }
 check.dependsOn offlineChecks
+jar {
+    from('server') {
+        include 'Duels/region/*.mca','Party/region/*.mca','ClanWars/region/*.mca','FFA/region/*.mca','PrivateFFA/region/*.mca','Editor/region/*.mca'
+        into 'arenas'
+    }
+}

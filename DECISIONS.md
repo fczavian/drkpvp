@@ -26,9 +26,9 @@ Run python3 fetch.py with curl to stage verified files in cache. downloads.json 
 - Daily and weekly counters use UTC, with weeks starting Monday. KDR requires ten kills. Elo starts at 1000 with K=32. Same IP and the fourth or later same-direction kill in the rolling day receive no kill credit. War rematches have a ten-minute in-memory cooldown. Ranked rematch requests start a fresh unranked challenge. Unranked private guests return to spawn at first death. Two months in the discipline policy is implemented as sixty days.
 - Admin war invitations need both leaders. The default lineup takes each leader followed by available players sorted by name, balanced to the smaller side. Players outside the lineup remain in the lobby. Friendly-fire changes apply to new wars. Moderation limits are implemented in Rules.java. Rank checks come from LuckPerms and separate staff nodes. Checkout and live alerts remain off until the owner configures those accounts.
 
-## 0.3.0 amendments
+## 0.4.0 amendments
 
-The start script stages seven worlds once per boot. Resetting a round uses a new slot and preserves other fights. Monitor disk usage on long runs as each new slot adds chunks until restart.
+Paper opens Lobby directly. DarkCore restores marked arena regions from its JAR before registering six worlds. Resetting a round uses a new slot and preserves other fights. Monitor disk usage on long runs as each new slot adds chunks until restart.
 
 Staff require a second factor in addition to any proxy setup. Staff enrollment material is deliberately excluded from the distribution. User-chosen kits and administrative overrides stay in the private database. Guest invitations retain the host UUID for the visit. At death, access ends if the inviter is absent from the room or has lost the qualifying rank. The earlier guest-on-first-death rule is superseded.
 

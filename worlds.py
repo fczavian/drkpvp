@@ -4,7 +4,7 @@ from pathlib import Path
 from nbtlib import Compound as C, String as S, Int, Long, LongArray, Byte, List, File, IntArray, load
 import numpy as np, io,zlib,struct,math,concurrent.futures,sys
 base=Path('server')
-out=base/'worlds'
+out=base
 mats=('air stone bedrock barrier dirt grass_block deepslate sandstone sand polished_blackstone_bricks blackstone crying_obsidian polished_deepslate sea_lantern purple_stained_glass obsidian red_nether_bricks polished_basalt chiseled_deepslate purpur_block moss_block amethyst_block stone_bricks copper_block quartz_block gilded_blackstone blackstone crimson_hyphae polished_blackstone obsidian ochre_froglight').split()
 def section(y,arr):
     values,inv=np.unique(arr.flatten(),return_inverse=True)

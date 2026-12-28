@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory() as d:
     assert len(list(Path(d).glob('*.backup')))==1
 print('Migration preview, collision, backup, references and penalties passed')
 for name,version,url,digest in json.load(open('downloads.json')):
-    f=Path('server' if name=='Paper' else 'server/plugins')/url.split('/')[-1].replace('%20',' ')
+    f=Path('server/server.jar') if name=='Paper' else Path('server/plugins')/url.split('/')[-1].replace('%20',' ')
     assert hashlib.new('sha256' if len(digest)==64 else 'sha512',f.read_bytes()).hexdigest()==digest,name
 assert len(list(Path('server/plugins/DarkCore/templates').glob('*.bin')))==190
 for f in list(Path('server/plugins').glob('*.jar'))+[Path('proxy/velocity.jar'),Path('proxy/plugins/veloauth-1.6.5.jar')]:

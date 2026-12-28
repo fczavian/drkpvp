@@ -15,7 +15,7 @@ DarkCore reads the highest matching tier. Each group has one positive permission
 
 Use the console after verified login. Run `lp user <uuid> parent add jigar` or `lp user <uuid> parent add helper`. Use `parent remove` to revoke. Keep staff roles separate from ranks. Give owner only to a secured and verified account. Never use OP for normal players. Commands to recreate groups on an empty database are in permissions.txt. Do not rerun them on a customized database.
 
-## Staff enrollment in 0.3.0
+## Staff enrollment in 0.4.0
 
 Before adding a staff group, verify the player's premium UUID and ownership. Stop both processes. Run `python3 staff_enroll.py UUID` from the private installation directory. Deliver the printed setup key privately to that staff member only. Enroll a standard six-digit, 30-second TOTP authenticator and keep the server clock synchronized. Store staff-keys under restricted permissions and include them in encrypted private backups. Existing keys cannot be overwritten by the enrollment script. Never upload them to GitHub.
 
