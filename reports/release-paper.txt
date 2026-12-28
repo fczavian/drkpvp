@@ -1,15 +1,17 @@
-[17:30:42 ERROR]: Failed to request yggdrasil public key
-[17:30:49 ERROR]: [PlaceholderAPI] Failed to download anti malware hash check list from https://check.placeholderapi.com
-[17:31:03 ERROR]: [com.fastasyncworldedit.core.util.UpdateNotification] Failed to check for latest release
-[17:31:11 INFO]: [DarkCore] Restored six arena worlds from DarkCore.jar
-[17:31:12 INFO]: [DarkCore] Mode worlds [Lobby, ClanWars, Duels, PrivateFFA, FFA, Editor, Party]
-[17:31:16 ERROR]: [PaperVersionFetcher] Error while parsing version list
-[17:31:16 ERROR]: [PaperVersionFetcher] Error while parsing version
-[17:31:16 ERROR]: *** Error obtaining version information! Cannot fetch version info ***
-[17:31:16 ERROR]: [GrimAC] Failed to check latest GrimAC version.: javax.net.ssl.SSLHandshakeException: (certificate_unknown) PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target
-[17:31:31 INFO]: [DarkCore] LOBBY FLOOR AND OFFLINE PODIUM PASS
-[17:31:32 INFO]: [DarkCore] SEVEN WORLDS AND SAME-WORLD UHC ISOLATION PASS
-[17:31:32 INFO]: [DarkCore] DARKCHECK PASS • 17 kits, 190 snapshots, 16 NPCs, CombatCore, floor, walls, ceiling, isolated UHC reset
-[17:31:32 INFO]: [DarkCore] ASYNC CHECK PASS
-[17:31:54 INFO]: [DarkCore] SAMPLE p95 4.557424 ms over 101 ticks, players 0
-[17:32:02 INFO]: TPS from last 1m, 5m, 15m: 19.3, 19.3, 19.3
+[17:47:29 ERROR]: Failed to request yggdrasil public key
+[17:47:34 ERROR]: [PlaceholderAPI] Failed to download anti malware hash check list from https://check.placeholderapi.com
+[17:47:43 ERROR]: [com.fastasyncworldedit.core.util.UpdateNotification] Failed to check for latest release
+[17:47:49 INFO]: [DarkCore] Restored six arena worlds from DarkCore.jar
+[17:47:49 INFO]: [DarkCore] Mode worlds [Lobby, PrivateFFA, FFA, Editor, Party, ClanWars, Duels]
+[17:47:52 INFO]: [DarkCore] Upgraded legacy lobby to Moon Court
+[17:47:55 ERROR]: [PaperVersionFetcher] Error while parsing version list
+[17:47:55 ERROR]: [PaperVersionFetcher] Error while parsing version
+[17:47:55 ERROR]: *** Error obtaining version information! Cannot fetch version info ***
+[17:47:55 ERROR]: [GrimAC] Failed to check latest GrimAC version.: javax.net.ssl.SSLHandshakeException: (certificate_unknown) PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target
+[17:48:09 INFO]: [DarkCore] MOON COURT PASS 16 live mannequins, 19 displays and clear pedestals
+[17:48:09 INFO]: [DarkCore] LOBBY FLOOR AND OFFLINE PODIUM PASS
+[17:48:10 INFO]: [DarkCore] SEVEN WORLDS AND SAME-WORLD UHC ISOLATION PASS
+[17:48:10 INFO]: [DarkCore] DARKCHECK PASS • 17 kits, 190 snapshots, 16 NPCs, CombatCore, floor, walls, ceiling, isolated UHC reset
+[17:48:10 INFO]: [DarkCore] ASYNC CHECK PASS
+[17:48:32 INFO]: [DarkCore] SAMPLE p95 3.835568 ms over 101 ticks, players 0
+> > [17:48:41 INFO]: TPS from last 1m, 5m, 15m: 19.7, 19.7, 19.7
