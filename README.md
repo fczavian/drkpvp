@@ -1,6 +1,5 @@
 # Dark PvP • Private test release
 
-[Download the complete private test bundle](https://github.com/fczavian/drkpvp/releases/tag/v0.1.0-test). Use the release ZIP for the installation instructions below. The Git checkout omits generated maps, databases and third-party runtime dependencies. Keep CombatCore private. Review configuration changes for credentials before committing.
 For the owner only. CombatCore is private. Do not publish the bundle, database, forwarding secret or backups. This is a development build. Keep the whitelist and loopback bindings until the security review in TESTS.md passes. Do not expose Paper or run it without Velocity.
 
 ## Install on Linux
