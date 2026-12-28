@@ -80,6 +80,54 @@ class Store {
         });
   }
 
+  static boolean affected(String key, String value, String scope) {
+    if (key.startsWith("code/") || key.startsWith("shared/")) {
+      String data = key.startsWith("code/") ? value : key.substring(7);
+      return scope.isEmpty() || data.contains(":" + scope + ":");
+    }
+    if (key.length() < 38 || key.charAt(36) != '/') return false;
+    String tail = key.substring(37);
+    return scope.isEmpty()
+        ? tail.startsWith("layout/") || tail.startsWith("slot/")
+        : tail.startsWith("layout/" + scope + "/") || tail.equals("slot/" + scope);
+  }
+
+  boolean resetLayouts(String scope) {
+    if (failed) return false;
+    List<String> keys = new ArrayList<>();
+    data.forEach(
+        (k, v) -> {
+          if (affected(k, v, scope)) keys.add(k);
+        });
+    try {
+      worker
+          .submit(
+              () -> {
+                if (failed) throw new SQLException("Storage offline");
+                try (var statement = db.prepareStatement("delete from records where k=?")) {
+                  db.setAutoCommit(false);
+                  for (String k : keys) {
+                    statement.setString(1, k);
+                    statement.addBatch();
+                  }
+                  statement.executeBatch();
+                  db.commit();
+                } catch (SQLException ex) {
+                  db.rollback();
+                  throw ex;
+                }
+                return true;
+              })
+          .get();
+      keys.forEach(data::remove);
+      return true;
+    } catch (Exception e) {
+      failed = true;
+      log.severe(e.toString());
+      return false;
+    }
+  }
+
   void close() {
     worker.submit(
         () -> {

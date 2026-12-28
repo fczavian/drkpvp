@@ -51,7 +51,36 @@ public class OfflineChecks {
       for (int k = 0; k < 17; k++)
         Rules.require(reopened.num("test/" + i + "/rating/" + k, 0) == 900 + i);
     Rules.require(!auth.accept(staff, next, reopened, time + 330000));
+    String code = staff + ":Crystal:v2.test";
+    reopened.batch(
+        Map.of(
+            staff + "/layout/Crystal/1",
+            "x",
+            staff + "/layout/Sword/1",
+            "y",
+            "code/000000",
+            code,
+            "shared/" + code,
+            "000000",
+            "official/Crystal",
+            "base",
+            staff + "/Kills",
+            "5"));
+    Rules.require(
+        reopened.resetLayouts("Crystal")
+            && reopened.get("code/000000").isEmpty()
+            && reopened.get("shared/" + code).isEmpty()
+            && reopened.get(staff + "/layout/Sword/1").equals("y"));
+    Rules.require(reopened.resetLayouts(""));
     reopened.close();
+    Store check = new Store(file, log);
+    check.ready();
+    Rules.require(
+        check.get(staff + "/layout/Sword/1").isEmpty()
+            && check.get("official/Crystal").equals("base")
+            && check.get(staff + "/Kills").equals("5"));
+    check.close();
+    System.out.println("PASS transactional scoped and global reset after restart");
     Store broken = new Store(tmp.resolve("missing/db").toString(), log);
     boolean rejected = false;
     try {

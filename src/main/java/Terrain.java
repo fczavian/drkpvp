@@ -11,7 +11,7 @@ class Terrain extends ChunkGenerator {
       "Obsidian Court,Crimson Crater,Void Bridge,Ashen Temple,Violet Foundry,Eclipse Garden,Shard Basin,Raven Keep,Ember Rail,Moon Dial"
           .split(",");
   static final String[] ffa =
-      "Blade Square,Split Oak,Hammer Rise,Pike Road,Storm Run,Night Wings,Nether Well,Diamond Baths,Broken Village,Prism Flats,Rift Plain,Deep Quarry,Switchyard,Arrow Vale,Golden Grove,Iron Ring,Last Disc,Dune Fault"
+      "King’s Meadow,Timberfall,Skyreach,High Plains,Storm Citadel,Cloudbreak,Greenvale,Azure Gardens,Oakridge,Fractured Basin,Netherfall,Frontier Valley,Ironworks,Autumn Fields,Golden Orchard,Night District,Lotus Ring,Sunken Oasis"
           .split(",");
   static final Material[] accents = {
     Material.OBSIDIAN,
@@ -30,12 +30,51 @@ class Terrain extends ChunkGenerator {
   final boolean lobby, editor, publicMap;
   final byte[] columns;
 
+  record Run(int x, int z, int y, int n, Material m) {}
+
+  final Map<Integer, List<Run>> scene = new HashMap<>();
+
+  static int cell(int x, int z) {
+    return x * 100 + z;
+  }
+
   Terrain(int id, String k, boolean f) {
     design = id;
     kit = k;
     publicMap = f;
     lobby = k.equals("Lobby");
     editor = k.equals("Editor");
+    if (!editor && !lobby) {
+      try (var raw = Terrain.class.getResourceAsStream("/scenes/" + key() + ".bin");
+          var stream =
+              new DataInputStream(
+                  new java.util.zip.GZIPInputStream(
+                      Terrain.class.getResourceAsStream("/scenes/" + key() + ".gz")))) {
+        columns = raw.readAllBytes();
+        r = (int) Math.sqrt(columns.length / 2) / 2;
+        ceiling = k.contains("Mace") ? 235 : 128;
+        Material[] names =
+            Arrays.stream(stream.readLine().toUpperCase(Locale.ROOT).split(" "))
+                .map(Material::valueOf)
+                .toArray(Material[]::new);
+        int v;
+        while ((v = stream.read()) != -1) {
+          int x = (byte) v, z = stream.readByte();
+          scene
+              .computeIfAbsent(cell(x >> 4, z >> 4), i -> new ArrayList<>())
+              .add(
+                  new Run(
+                      x & 15,
+                      z & 15,
+                      stream.readUnsignedByte(),
+                      stream.readUnsignedByte(),
+                      names[stream.readUnsignedByte()]));
+        }
+        return;
+      } catch (IOException e) {
+        throw new UncheckedIOException(e);
+      }
+    }
     r =
         editor
             ? 7
@@ -123,18 +162,47 @@ class Terrain extends ChunkGenerator {
           data.setBlock(i, h + b, j, Material.SEA_LANTERN);
           data.setBlock(i, h + b + 1, j, Material.PURPLE_STAINED_GLASS);
         }
-        if (!editor && !lobby && d >= r - 6 && d < r - 1) {
-          int u = (Math.min(Math.abs(x), Math.abs(z)) + design * 2) % 12;
-          int peak = 5 + design % 5 + (int) (3 * Math.sin((u + design) * Math.PI / 6));
-          if (d == r - 3 && u < 3) {
-            data.setRegion(i, h + 1, j, i + 1, h + peak + 2, j + 1, accents[design % 10]);
-            data.setBlock(i, h + peak + 2, j, Material.SEA_LANTERN);
-          }
-          if (d == r - 3 && design % 3 == 0)
-            data.setRegion(i, h + 10, j, i + 1, h + 12, j + 1, accents[design % 10]);
-          if (d == r - 5 && u == 1) data.setBlock(i, h, j, Material.OCHRE_FROGLIGHT);
-        }
       }
+    for (Run run : scene.getOrDefault(cell(cx, cz), List.of())) {
+      var block = run.m.createBlockData();
+      if (block instanceof org.bukkit.block.data.type.Leaves leaves) leaves.setPersistent(true);
+      data.setRegion(run.x, run.y, run.z, run.x + 1, run.y + run.n, run.z + 1, block);
+    }
+  }
+
+  List<Run> diff(ChunkSnapshot snapshot, int cx, int cz) {
+    Material[] expected = new Material[256 * (ceiling + 1)];
+    for (int i = 0; i < 16; i++)
+      for (int j = 0; j < 16; j++) {
+        int x = cx * 16 + i, z = cz * 16 + j, d = Math.max(Math.abs(x), Math.abs(z));
+        if (d > r) continue;
+        int h = height(x, z), off = (i * 16 + j) * (ceiling + 1);
+        Arrays.fill(expected, off + 30, off + ceiling + 1, Material.BARRIER);
+        if (d == r) continue;
+        expected[off + 30] = Material.BEDROCK;
+        Arrays.fill(expected, off + 31, off + h - 3, Material.STONE);
+        Arrays.fill(
+            expected,
+            off + h - 3,
+            off + h,
+            kit.equals("Sand")
+                ? Material.SANDSTONE
+                : kit.equals("UHC") ? Material.DIRT : Material.DEEPSLATE);
+        Arrays.fill(expected, off + h, off + ceiling, Material.AIR);
+      }
+    for (Run run : scene.getOrDefault(cell(cx, cz), List.of())) {
+      int from = (run.x * 16 + run.z) * (ceiling + 1) + run.y;
+      Arrays.fill(expected, from, from + run.n, run.m);
+    }
+    List<Run> out = new ArrayList<>();
+    for (int i = 0; i < 16; i++)
+      for (int j = 0; j < 16; j++)
+        for (int y = 30; y <= ceiling; y++) {
+          Material m = expected[(i * 16 + j) * (ceiling + 1) + y];
+          if (m != null && snapshot.getBlockType(i, y, j) != m) out.add(new Run(i, j, y, 1, m));
+          if (out.size() > 4096) return out;
+        }
+    return out;
   }
 
   public Location getFixedSpawnLocation(World w, Random rand) {
@@ -153,7 +221,23 @@ class Terrain extends ChunkGenerator {
     Path path = folder.resolve(key() + ".bin");
     if (!Files.exists(path)) Files.write(path, columns, StandardOpenOption.CREATE_NEW);
     byte[] saved = Files.readAllBytes(path);
-    if (!Arrays.equals(saved, columns)) throw new IOException("Corrupt snapshot " + path);
-    System.arraycopy(saved, 0, columns, 0, saved.length);
+    if (!Arrays.equals(saved, columns)) {
+      try (var old = Terrain.class.getResourceAsStream("/scenes/" + key() + ".old")) {
+        if (old == null
+            || !new String(old.readAllBytes())
+                .equals(
+                    HexFormat.of()
+                        .formatHex(
+                            java.security.MessageDigest.getInstance("SHA-256").digest(saved))))
+          throw new IOException("Unknown snapshot " + path);
+        Path bak = path.resolveSibling(key() + ".pre-rc");
+        if (!Files.exists(bak)) Files.copy(path, bak);
+        Path tmp = Files.createTempFile(folder, "map", ".tmp");
+        Files.write(tmp, columns);
+        Files.move(tmp, path, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+      } catch (java.security.NoSuchAlgorithmException e) {
+        throw new IOException(e);
+      }
+    }
   }
 }

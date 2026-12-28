@@ -1,17 +1,66 @@
-[17:47:29 ERROR]: Failed to request yggdrasil public key
-[17:47:34 ERROR]: [PlaceholderAPI] Failed to download anti malware hash check list from https://check.placeholderapi.com
-[17:47:43 ERROR]: [com.fastasyncworldedit.core.util.UpdateNotification] Failed to check for latest release
-[17:47:49 INFO]: [DarkCore] Restored six arena worlds from DarkCore.jar
-[17:47:49 INFO]: [DarkCore] Mode worlds [Lobby, PrivateFFA, FFA, Editor, Party, ClanWars, Duels]
-[17:47:52 INFO]: [DarkCore] Upgraded legacy lobby to Moon Court
-[17:47:55 ERROR]: [PaperVersionFetcher] Error while parsing version list
-[17:47:55 ERROR]: [PaperVersionFetcher] Error while parsing version
-[17:47:55 ERROR]: *** Error obtaining version information! Cannot fetch version info ***
-[17:47:55 ERROR]: [GrimAC] Failed to check latest GrimAC version.: javax.net.ssl.SSLHandshakeException: (certificate_unknown) PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target
-[17:48:09 INFO]: [DarkCore] MOON COURT PASS 16 live mannequins, 19 displays and clear pedestals
-[17:48:09 INFO]: [DarkCore] LOBBY FLOOR AND OFFLINE PODIUM PASS
-[17:48:10 INFO]: [DarkCore] SEVEN WORLDS AND SAME-WORLD UHC ISOLATION PASS
-[17:48:10 INFO]: [DarkCore] DARKCHECK PASS • 17 kits, 190 snapshots, 16 NPCs, CombatCore, floor, walls, ceiling, isolated UHC reset
-[17:48:10 INFO]: [DarkCore] ASYNC CHECK PASS
-[17:48:32 INFO]: [DarkCore] SAMPLE p95 3.835568 ms over 101 ticks, players 0
-> > [17:48:41 INFO]: TPS from last 1m, 5m, 15m: 19.7, 19.7, 19.7
+[20:55:25 ERROR]: Failed to request yggdrasil public key
+[20:56:17 ERROR]: [PlaceholderAPI] Failed to download anti malware hash check list from https://check.placeholderapi.com
+[20:57:30 ERROR]: [com.fastasyncworldedit.core.util.UpdateNotification] Failed to check for latest release
+[20:57:59 INFO]: [DarkCore] Restored six arena worlds from DarkCore.jar
+[20:58:01 INFO]: [DarkCore] Mode worlds [Lobby, FFA, PrivateFFA, Duels, ClanWars, Party, Editor]
+[20:58:18 ERROR]: [PaperVersionFetcher] Error while parsing version list
+[20:58:18 ERROR]: [PaperVersionFetcher] Error while parsing version
+[20:58:18 ERROR]: *** Error obtaining version information! Cannot fetch version info ***
+[20:58:18 ERROR]: [GrimAC] Failed to check latest GrimAC version.: javax.net.ssl.SSLHandshakeException: (certificate_unknown) PKIX path building failed: sun.security.provider.certpath.SunCertPathBuilderException: unable to find valid certification path to requested target
+[20:58:36 INFO]: [DarkCore] MOON COURT PASS 16 live mannequins, 19 displays and clear pedestals
+[20:58:36 INFO]: [DarkCore] LOBBY FLOOR AND OFFLINE PODIUM PASS
+[20:58:40 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH  - 1.21.11-133-55000b1 (MC: 1.21.11) ---
+[20:58:40 ERROR]: The server has not responded for 10 seconds! Creating thread dump
+[20:58:40 ERROR]: ------------------------------
+[20:58:40 ERROR]: Server thread dump (Look for plugins here before reporting to Paper!):
+[20:58:40 ERROR]: [ChunkTaskScheduler] Chunk wait task info below:
+[20:58:40 ERROR]: [ChunkTaskScheduler] Chunk wait: [( 2704,80) in 'Duels']
+[20:58:40 ERROR]: [ChunkTaskScheduler] Chunk holder: NewChunkHolder{world=Duels, chunkX=2704, chunkZ=80, entityChunkFromDisk=false, lastChunkCompletion={chunk_class=net.minecraft.world.level.chunk.ProtoChunk,status=minecraft:initialize_light}, currentGenStatus=minecraft:initialize_light, requestedGenStatus=minecraft:full, generationTask=null, generationTaskStatus=null, priority=BLOCKING, priorityLocked=false, neighbourRequestedPriority=null, effective_priority=BLOCKING, oldTicketLevel=33, currentTicketLevel=33, totalNeighboursUsingThisChunk=16, fullNeighbourChunksLoadedBitset=0, currentChunkStatus=INACCESSIBLE, pendingChunkStatus=INACCESSIBLE, is_unload_safe=ticket_level, killed=false}
+[20:58:40 ERROR]: ------------------------------
+[20:58:40 ERROR]: Current Thread: Server thread
+[20:58:40 ERROR]: 	PID: 44 | Suspended: false | Native: false | State: TIMED_WAITING
+[20:58:40 ERROR]: 	Stack:
+[20:58:40 ERROR]: 		java.base@25.0.5.1/jdk.internal.misc.Unsafe.park(Native Method)
+[20:58:40 ERROR]: 		java.base@25.0.5.1/java.util.concurrent.locks.LockSupport.parkNanos(Unknown Source)
+[20:58:40 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.waitForTasks(BlockableEventLoop.java:172)
+[20:58:40 ERROR]: 		net.minecraft.util.thread.BlockableEventLoop.managedBlock(BlockableEventLoop.java:162)
+[20:58:40 ERROR]: 		net.minecraft.server.level.ServerChunkCache$MainThreadExecutor.managedBlock(ServerChunkCache.java:795)
+[20:58:40 ERROR]: 		net.minecraft.server.level.ServerChunkCache.syncLoad(ServerChunkCache.java:120)
+[20:58:40 ERROR]: 		net.minecraft.server.level.ServerChunkCache.getChunkFallback(ServerChunkCache.java:154)
+[20:58:40 ERROR]: 		net.minecraft.server.level.ServerChunkCache.getChunk(ServerChunkCache.java:317)
+[20:58:40 ERROR]: 		net.minecraft.world.level.Level.getChunk(Level.java:1031)
+[20:58:40 ERROR]: 		net.minecraft.world.level.Level.getBlockState(Level.java:1301)
+[20:58:40 ERROR]: 		org.bukkit.craftbukkit.block.CraftBlock.getType(CraftBlock.java:230)
+[20:58:40 ERROR]: 		DarkCore.jar//dark.DarkCore.check(DarkCore.java:4397)
+[20:58:40 ERROR]: 		DarkCore.jar//dark.DarkCore.onCommand(DarkCore.java:4139)
+[20:58:40 ERROR]: 		org.bukkit.command.PluginCommand.execute(PluginCommand.java:45)
+[20:58:40 ERROR]: 		io.papermc.paper.command.brigadier.bukkit.BukkitCommandNode$BukkitBrigCommand.run(BukkitCommandNode.java:83)
+[20:58:40 ERROR]: 		com.mojang.brigadier.context.ContextChain.runExecutable(ContextChain.java:73)
+[20:58:40 ERROR]: 		net.minecraft.commands.execution.tasks.ExecuteCommand.execute(ExecuteCommand.java:30)
+[20:58:40 ERROR]: 		net.minecraft.commands.execution.tasks.ExecuteCommand.execute(ExecuteCommand.java:13)
+[20:58:40 ERROR]: 		net.minecraft.commands.execution.UnboundEntryAction.lambda$bind$0(UnboundEntryAction.java:8)
+[20:58:40 ERROR]: 		net.minecraft.commands.execution.UnboundEntryAction$$Lambda/0x0000000017537888.execute(Unknown Source)
+[20:58:40 ERROR]: 		net.minecraft.commands.execution.CommandQueueEntry.execute(CommandQueueEntry.java:5)
+[20:58:40 ERROR]: 		net.minecraft.commands.execution.ExecutionContext.runCommandQueue(ExecutionContext.java:104)
+[20:58:40 ERROR]: 		net.minecraft.commands.Commands.executeCommandInContext(Commands.java:469)
+[20:58:40 ERROR]: 		net.minecraft.commands.Commands.performCommand(Commands.java:374)
+[20:58:40 ERROR]: 		net.minecraft.commands.Commands.performCommand(Commands.java:362)
+[20:58:40 ERROR]: 		net.minecraft.commands.Commands.performPrefixedCommand(Commands.java:353)
+[20:58:40 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.handleConsoleInputs(DedicatedServer.java:594)
+[20:58:40 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.tickConnection(DedicatedServer.java:550)
+[20:58:40 ERROR]: 		net.minecraft.server.MinecraftServer.tickChildren(MinecraftServer.java:1833)
+[20:58:40 ERROR]: 		net.minecraft.server.MinecraftServer.tickServer(MinecraftServer.java:1611)
+[20:58:40 ERROR]: 		net.minecraft.server.dedicated.DedicatedServer.tickServer(DedicatedServer.java:427)
+[20:58:40 ERROR]: 		net.minecraft.server.MinecraftServer.processPacketsAndTick(MinecraftServer.java:1667)
+[20:58:40 ERROR]: 		net.minecraft.server.MinecraftServer.runServer(MinecraftServer.java:1335)
+[20:58:40 ERROR]: 		net.minecraft.server.MinecraftServer.lambda$spin$2(MinecraftServer.java:388)
+[20:58:40 ERROR]: 		net.minecraft.server.MinecraftServer$$Lambda/0x000000001604a650.run(Unknown Source)
+[20:58:40 ERROR]: 		java.base@25.0.5.1/java.lang.Thread.runWith(Unknown Source)
+[20:58:40 ERROR]: 		java.base@25.0.5.1/java.lang.Thread.run(Unknown Source)
+[20:58:40 ERROR]: ------------------------------
+[20:58:40 ERROR]: --- DO NOT REPORT THIS TO PAPER - THIS IS NOT A BUG OR A CRASH ---
+[20:58:40 ERROR]: ------------------------------
+[20:58:43 INFO]: [DarkCore] SEVEN WORLDS AND SAME-WORLD UHC ISOLATION PASS
+[20:58:43 INFO]: [DarkCore] DARKCHECK PASS • 17 kits, 190 snapshots, 16 NPCs, CombatCore, floor, walls, ceiling, isolated UHC reset
+[20:58:43 INFO]: [DarkCore] ASYNC CHECK PASS
+[20:59:02 INFO]: TPS from last 1m, 5m, 15m: 12.5, 12.5, 12.5

@@ -23,7 +23,17 @@ Run two UHC duels on the same layout while a party fight runs. Check spectator v
 
 ## Moon Court player checks
 
-Use two 1.21.11 clients. Confirm all five stage NPCs appear from the bridge on join, after FFA and after reconnect. Test a right click on every station. Visit the rank row together and confirm each player sees their own name and skin when available. Check the hotbar gaps, party controls and inventory locks. Confirm sidebar numbers are hidden and TAB shows rank, online count and latency. Check display readability at different GUI scales and after a full restart.
+Use two 1.21.11 clients. Confirm the four stage NPCs and the Duels host opposite Guide appear from the bridge on join, after FFA and after reconnect. Test a right click on every station. Visit the rank row together and confirm each player sees their own name and skin when available. Check the hotbar gaps, party controls and inventory locks. Confirm sidebar numbers are hidden and TAB shows rank, online count and latency. Check display readability at different GUI scales and after a full restart.
 
 ## Queue and perk menu checks
 Use the gold sword, the Queue NPC and /queue. All three should show the same 17 kits. Check the tooltip counts from another client while queuing. Verify different kits wait separately and the red dye returns the player to the lobby. Pair two players on one kit, then confirm an eligible win increments that kit only and an eligible loss clears the current streak. Test direct challenges and rematches separately. Confirm the four rank colors match in the NPC labels, TAB, chat and profile. Inspect perk descriptions and check the right-click hint when changing hotbar slots.
+
+## RC1 player checks
+
+Use disposable accounts and an isolated backup for destructive tests.
+
+1. Stand together at spawn. Right-click without Shift. Select kit, map and rounds. Repeat straddling the 12-block radius, behind a wall, in the editor, in queue, in a match and while vanished. Only the eligible spawn interaction should open a duel. Check the separate NPCs and hotbar at normal and large GUI scales.
+2. Try Private FFA without Jigar, then accept a valid invitation. Check rank expiry. Compare the sidebar, TAB and lobby counts with a vanished moderator.
+3. Enter two editors concurrently. Inspect label spacing and chest privacy. Exercise all five pages, empty slots, refill, incompatible books, full inventory, dropping, offhand, escape, relog, code copy and match equip. Confirm ordinary kits cannot access supplies.
+4. Test admin only, reset only and both grants. Revoke permissions during capture and between confirmations. Check red, close, expired chat, double-click and stale codes. Verify a scoped reset leaves an unrelated saved layout usable. Test all-kit reset on the disposable database, restart and inspect both online and offline records.
+5. Use separate connections for qualifying fights. Toggle each stat node separately. Inspect counters, KDR, losses and monthly boards across relog. Play on every arena, check safe spawn, projectiles and traversal, then reuse a damaged slot. Record tick times under expected concurrency.

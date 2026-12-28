@@ -45,6 +45,9 @@ def build(item):
                 if d==r-3 and u<3:a[h+1:h+peak+2]=15+id%10;a[h+peak+2]=13
                 if d==r-3 and id%3==0:a[h+10:h+12]=15+id%10
                 if d==r-5 and u==1:a[h]=30
+    if kit not in ('Lobby','Editor'):
+        from scenery import apply_scene
+        apply_scene(p,arr,mats,-16*low)
     if kit=='Lobby':
         from court import build_court
         build_court(arr,mats)

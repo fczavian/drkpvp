@@ -1,0 +1,32 @@
+[21:19:33 INFO]: [PluginRemapper] Remapping plugin 'plugins/DarkCore.jar'...
+[21:19:42 INFO]: [PluginRemapper] Done remapping plugin 'plugins/DarkCore.jar' in 8681ms.
+ - CombatCore (1.0.0), DarkCore (1.0.0-rc1), LuckPerms (5.5.95), PlaceholderAPI (2.12.3), TAB (6.3.0)
+>   [21:20:10 INFO]: [DarkCore] Loading server plugin DarkCore v1.0.0-rc1
+>   [21:20:17 INFO]: [CombatCore] CombatCore using SQLite backend.
+>   [21:20:19 INFO]: [DarkCore] Enabling DarkCore v1.0.0-rc1
+>   [21:20:28 INFO]: [DarkCore] Restored six arena worlds from DarkCore.jar
+>   [21:20:29 INFO]: [DarkCore] Mode worlds [Lobby, PrivateFFA, Duels, ClanWars, Party, Editor, FFA]
+>   [21:20:33 INFO]: [DarkCore] Moon Court ready with 16 native lobby hosts
+>   [21:20:33 INFO]: [DarkCore] Ready with 190 verified snapshots
+>   [21:20:34 INFO]: Done (71.357s)! For help, type "help"
+>   [21:20:40 INFO]: [DarkCore] Prepared Sword-0-false async in 573ms
+>   [21:20:43 INFO]: [DarkCore] Prepared Editor-0-false async in 1239ms
+>   [21:20:47 INFO]:  - CombatCore, DarkCore, LuckPerms, PlaceholderAPI, TAB
+>   [21:20:47 INFO]: [DarkCore] TOTP vector PASS
+>   [21:20:48 INFO]: [DarkCore] QUEUE UI PASS • 17 unique icons and slots, four rank colors and perk sets
+>   [21:20:48 INFO]: [DarkCore] SPAWN BOUNDS AND PERMISSION DEFAULTS PASS
+>   [21:20:48 INFO]: [DarkCore] WORKSHOP PASS • five supply pages, custom layout, offhand, potions and Greenvale radius
+>   [21:20:48 INFO]: [DarkCore] KIT MIGRATION AND CAPTURE PASS
+>   [21:20:48 INFO]: [DarkCore] MOON COURT PASS 16 live mannequins, 19 displays and clear pedestals
+>   [21:20:48 INFO]: [DarkCore] LOBBY FLOOR AND OFFLINE PODIUM PASS
+>   [21:20:50 INFO]: [DarkCore] SEVEN WORLDS AND SAME-WORLD UHC ISOLATION PASS
+>   [21:20:50 INFO]: [DarkCore] SPAWN CHECK PASS • 170 variants and team sizes 2 through 24
+>   [21:20:50 INFO]: [DarkCore] DARKCHECK PASS • 17 kits, 190 snapshots, 16 NPCs, CombatCore, floor, walls, ceiling, isolated UHC reset
+>   [21:20:50 INFO]: [DarkCore] Prepared Crystal-2-false async in 1935ms
+>   [21:20:50 INFO]: [DarkCore] ASYNC CHECK PASS
+>   [21:20:58 INFO]: [DarkCore] Verified recycled UHC slot 160
+>   [21:21:02 INFO]: [DarkCore] Verified recycled UHC slot 170
+>   [21:21:13 INFO]: [DarkCore] SAMPLE p95 14.36891 ms over 100 ticks, players 0
+> > > > > > > > > > > > > > > >   [21:21:26 INFO]: TPS from last 1m, 5m, 15m: 18.8, 18.8, 18.8
+[21:21:26 INFO]: [DarkCore] Disabling DarkCore v1.0.0-rc1
+[21:21:41 INFO]: All RegionFile I/O tasks to complete
