@@ -212,7 +212,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
               })
           .get();
       openModes();
-      hub.setSpawnLocation(lobby.at(hub, 0, 0));
+      ensureLobby();
       Bukkit.getWorlds().forEach(this::rules);
       Bukkit.getPluginManager().registerEvents(this, this);
       Bukkit.getScheduler().runTaskTimer(this, this::tick, 20, 20);
@@ -338,6 +338,13 @@ public final class DarkCore extends JavaPlugin implements Listener {
       for (String mode : modes.values()) {
         Path dir = Bukkit.getWorldContainer().toPath().resolve(mode);
         Path marker = dir.resolve("darkcore.arena");
+        if (Files.notExists(dir, LinkOption.NOFOLLOW_LINKS) && Bukkit.getWorld(mode) == null) {
+          Files.createDirectory(dir);
+          try (var input = jar.getInputStream(jar.getEntry("arenas/" + mode + "/level.dat"))) {
+            Files.copy(input, dir.resolve("level.dat"));
+          }
+          Files.writeString(marker, "DarkCore disposable arena v1", StandardOpenOption.CREATE_NEW);
+        }
         if (Bukkit.getWorld(mode) != null
             || Files.isSymbolicLink(dir)
             || Files.isSymbolicLink(marker)
@@ -487,6 +494,67 @@ public final class DarkCore extends JavaPlugin implements Listener {
     p.setVelocity(new org.bukkit.util.Vector());
   }
 
+  Location safeSpawn() {
+    for (int x = -2; x <= 2; x++)
+      for (int z = -2; z <= 2; z++) {
+        Block floor = hub.getBlockAt(x, 64, z);
+        if (!floor.getType().isSolid() || floor.isLiquid())
+          floor.setType(Material.POLISHED_DEEPSLATE, false);
+      }
+    for (int y = 65; y <= 66; y++) {
+      Block b = hub.getBlockAt(0, y, 0);
+      if (!b.isPassable() || b.isLiquid()) b.setType(Material.AIR, false);
+    }
+    return lobby.at(hub, 0, 0);
+  }
+
+  void ensureLobby() throws IOException {
+    int missing = 0;
+    for (int x = -35; x <= 35; x++)
+      for (int z = -35; z <= 35; z++) if (hub.getBlockAt(x, 64, z).isEmpty()) missing++;
+    if (missing > 0) {
+      try (var input =
+          new DataInputStream(
+              new BufferedInputStream(Objects.requireNonNull(getResource("lobby-repair.bin"))))) {
+        Material[] palette = new Material[input.readUnsignedByte()];
+        for (int i = 0; i < palette.length; i++) palette[i] = Material.valueOf(input.readUTF());
+        int count = input.readInt();
+        for (int i = 0; i < count; i++) {
+          int x = input.readByte(), y = input.readUnsignedByte(), z = input.readByte();
+          Material material = palette[input.readUnsignedByte()];
+          Block b = hub.getBlockAt(x, y, z);
+          if (b.isEmpty()) b.setType(material, false);
+        }
+      }
+      getLogger().info("Lobby repaired missing floor blocks: " + missing);
+    }
+    hub.setSpawnLocation(safeSpawn());
+    hub.setGameRule(GameRules.RESPAWN_RADIUS, 0);
+    if (!hub.getBlockAt(0, 64, 0).getType().isSolid()) throw new IOException("Unsafe lobby");
+  }
+
+  void podium(Npc statue, String champion, String caption) {
+    var data = statue.getData();
+    data.setDisplayName(caption).setMirrorSkin(false).setSkinData(null);
+    Player online = Bukkit.getPlayerExact(champion);
+    if (online != null) {
+      for (var prop : online.getPlayerProfile().getProperties()) {
+        if ("textures".equals(prop.getName())
+            && prop.getSignature() != null
+            && !prop.getValue().isBlank()) {
+          data.setSkinData(
+              new de.oliver.fancynpcs.api.skins.SkinData(
+                  champion,
+                  de.oliver.fancynpcs.api.skins.SkinData.SkinVariant.AUTO,
+                  prop.getValue(),
+                  prop.getSignature()));
+          break;
+        }
+      }
+    }
+    statue.updateForAll();
+  }
+
   void home(Player p) {
     if (!p.isOnline() || s(p) == null || p.isDead() || s(p).quitting) return;
     Session a = s(p);
@@ -503,7 +571,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
     a.queue = "";
     a.input = "";
     a.activity = now();
-    if (!p.teleport(lobby.at(hub, 0, 0))) {
+    if (!p.teleport(safeSpawn())) {
       p.kickPlayer("Spawn unavailable");
       return;
     }
@@ -2146,7 +2214,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
     Player p = e.getPlayer();
     if (s(p) == null) return;
     Room r = s(p).room;
-    e.setRespawnLocation(r == null ? lobby.at(hub, 0, 0) : r.w.at(0, 0));
+    e.setRespawnLocation(r == null ? safeSpawn() : r.w.at(0, 0));
     later(
         1,
         () -> {
@@ -2249,6 +2317,18 @@ public final class DarkCore extends JavaPlugin implements Listener {
 
   void tick() {
     ticks++;
+    for (Player p : List.copyOf(sessions.keySet())) {
+      Session a = s(p);
+      if (a != null
+          && !p.isDead()
+          && p.getWorld() == hub
+          && p.getY() < 61
+          && (a.state == State.LOBBY || a.state == State.QUEUE)) {
+        p.setFallDistance(0);
+        p.setVelocity(new org.bukkit.util.Vector());
+        if (!p.teleport(safeSpawn())) p.kickPlayer("Lobby unavailable");
+      }
+    }
     if (db.failed) {
       for (Player p : List.copyOf(sessions.keySet())) p.kickPlayer("Storage unavailable");
       return;
@@ -3107,6 +3187,15 @@ public final class DarkCore extends JavaPlugin implements Listener {
     Rules.require(hub.getBlockAt(3, 64, 8).getType() == Material.OCHRE_FROGLIGHT);
     Rules.require(hub.getBlockAt(27, 78, 0).getType() == Material.GILDED_BLACKSTONE);
     getLogger().info("ANVIL LOBBY DECORATION PASS");
+    var statue = npcs.get(13);
+    String original = statue.getData().getDisplayName();
+    podium(statue, "opite", "#1 opite");
+    Rules.require(statue.getData().getDisplayName().equals("#1 opite"));
+    podium(statue, "", original);
+    for (int x = -35; x <= 35; x++)
+      for (int z = -35; z <= 35; z++) Rules.require(hub.getBlockAt(x, 64, z).getType().isSolid());
+    Rules.require(safeSpawn().getBlock().isPassable() && hub.getBlockAt(0, 66, 0).isPassable());
+    getLogger().info("LOBBY FLOOR AND OFFLINE PODIUM PASS");
     Slot w = grids.get("duel").take(template("UHC", 0, false));
     Rules.require(
         w.getBlockAt(0, 30, 0).getType() == Material.BEDROCK
@@ -3386,9 +3475,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
                           String caption =
                               "#" + (place + 1) + " " + (champion.isEmpty() ? "Open" : champion);
                           if (!statue.getData().getDisplayName().equals(caption)) {
-                            statue.getData().setDisplayName(caption).setMirrorSkin(false);
-                            if (!champion.isEmpty()) statue.getData().setSkin(champion);
-                            statue.updateForAll();
+                            podium(statue, champion, caption);
                           }
                         }
                       if (display.isValid() && !lines.toString().equals(display.getText()))

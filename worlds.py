@@ -58,6 +58,16 @@ def build(item):
                 if d==r-3 and u<3:a[h+1:h+peak+2]=15+id%10;a[h+peak+2]=13
                 if d==r-3 and id%3==0:a[h+10:h+12]=15+id%10
                 if d==r-5 and u==1:a[h]=30
+    if kit=='Lobby':
+        # Compact recovery structure for a default Paper void world.
+        blocks=bytearray()
+        for y,j,i in zip(*np.nonzero(arr[63:])):
+            blocks.extend(struct.pack('>bBbB',i+16*low,int(y)+63,j+16*low,arr[y+63,j,i]))
+        with open('src/main/resources/lobby-repair.bin','wb') as stream:
+            stream.write(bytes([len(mats)]))
+            for name in mats:
+                stream.write(struct.pack('>H',len(name))+name.upper().encode())
+            stream.write(struct.pack('>I',len(blocks)//4)+blocks)
     folder=out/mode;(folder/'region').mkdir(exist_ok=True,parents=True)
     if dx<=16 and dz<=16:
         f=load('world-base.dat');data=f['Data'];data['LevelName']=S(mode)
