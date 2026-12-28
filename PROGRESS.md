@@ -1,8 +1,8 @@
-# Dark PvP • 0.4.2 private release
+# Dark PvP • 0.5.0 private release
 
-Download the complete [test release](https://github.com/fczavian/drkpvp/releases/tag/v0.4.2-test). Read [installation](README.md), [world files](MAPS.md), [staff enrollment](RANK_PERMISSIONS.md) and [player acceptance](TESTS.md). Keep the server private. No real account, external webhook or storefront was used.
+Download the complete [test release](https://github.com/fczavian/drkpvp/releases/tag/v0.5.0-test). Read [installation](README.md), [world files](MAPS.md), [staff enrollment](RANK_PERMISSIONS.md) and [player acceptance](TESTS.md). Keep the server private. No real account, external webhook or storefront was used.
 
-Paper starts directly with Java 21 from server/ using `java -jar server.jar nogui`. The [recovery test](reports/paper-final.txt) starts on Java 25 with all six arena markers missing and checks the offline podium. See [backup verification](reports/migration.txt). DarkCore restores the six marked arena worlds. Paper retains Lobby. Velocity runs separately.
+The [Paper check](reports/paper-final.txt) uses the packaged lobby. The [migration run](reports/release-paper.txt) tests the previous stock lobby on Java 25. Confirm client appearance with the checks in TESTS.md.
 
 ## Implementation since 0.1.0
 
@@ -15,7 +15,7 @@ Paper starts directly with Java 21 from server/ using `java -jar server.jar nogu
 | Arenas | Seven shared worlds, with 1,024 blocks between arena centers. Each round gets a clean slot inside its mode world. See [map index](MAPS.md). |
 | FFA | Separate public and private copies, guest host tracking and rank check at death, party swaps with warnings, failed-teleport fallback, temporary protection during swaps. |
 | Clans | Unique tags, administrative rename, manual reserves, roster locks and cooldowns across restarts. Leaders remain included. Both sides use the smaller available lineup. Webhook queue is disabled without a valid private URL. |
-| Display | 26 top-three text boards including all 17 Elo kits and three clan metrics. Three champion NPC positions use the leading kill profiles when available. Multi-page selectors and player leaderboards. |
+| Display | Sixteen native mannequins, sixteen labels and three ranking displays. Side panels cycle through clan, player and kit metrics. Lobby hotbar, sidebar and TAB use the Moon Court theme. |
 | Ranks | Animated Baadshah TAB prefix, selectable death messages, staff management for lower roles, adjustable punishment ceilings. Checkout remains disabled pending commercial review and owner setup. |
 | Maps | Gilded gateways, glass towers, lit paths, perimeter structures and protected boundaries. Admin creation clones an existing base, with independent restrictions and corners. Bespoke geometry is authored offline. See [map index](MAPS.md). |
 | Operations | Restored three data stores into a separate installation. Checked compiler, startup, restart, Anvil readback, stored profiles, invalid configurations, missing auth plugin, corrupt data, status responses, NPC count and isolated reset. Real-client performance and anticheat tuning remain open. |

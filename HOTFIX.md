@@ -1,12 +1,15 @@
-# DarkCore 0.4.2 • Existing arena migration
+# Moon Court • DarkCore 0.5.0
 
-Stop Paper and back up the server before updating. Launch server.jar normally. Migration was tested with Java 25.0.5.1. Keep your proxy, forwarding secret, whitelist, player files and plugin databases.
+## Existing server
+1. Stop Paper. Back up Lobby, plugins/DarkCore.jar, plugins/TAB and any custom settings.
+2. Extract the update ZIP in the directory containing server.jar. It replaces DarkCore.jar and the TAB config, groups and animation files. Keep your existing player databases, kits, proxy settings and secrets. Remove duplicate copies of DarkCore from plugins.
+3. Keep level-name=Lobby. Start server.jar normally. The stock 0.4.2 lobby is recognized by the old arch, central path and lamp. The upgrade removes matching old decorative blocks and installs Moon Court. Allow a few extra seconds on first startup. Keep the backup if you have customized any of those blocks. Empty lobbies are repaired automatically. A custom lobby with an intact floor may skip migration. To install the exact map in that case, stop Paper, back up the old Lobby/region folder and replace it with server/Lobby/region from the worlds download. Keep Lobby/playerdata.
+4. Check the console for “Moon Court ready with 16 native lobby hosts”. On an empty server run darkcheck. Look for MOON COURT PASS, DARKCHECK PASS and ASYNC CHECK PASS.
+5. Join with a Minecraft Java 1.21.11 client. Check /spawn at X 0.5 Y 65 Z -5.5, facing the golden crescent. Test the five stations, the guide at your right, and the rank mirrors on your left. Turn around for rankings.
 
-1. Replace plugins/DarkCore.jar with the 0.4.2 JAR. Remove older duplicate DarkCore JARs from plugins.
-2. Confirm level-name=Lobby and keep the existing Lobby folder. For Party, Duels, ClanWars, Editor, FFA and PrivateFFA, DarkCore moves each unmarked directory intact into darkcore-backup-<mode>-<id>/<mode> beside server.jar. It creates a fresh playable world from the JAR. Custom maps remain in the backups. Do not add marker files manually. Linked or already loaded arenas and invalid markers stop startup for safety.
-3. Start Paper directly. Check for DarkCore v0.4.2 and seven mode worlds. Run darkcheck in the console on the empty server. Look for LOBBY FLOOR AND OFFLINE PODIUM PASS, DARKCHECK PASS and ASYNC CHECK PASS.
-4. Join and try /spawn. Check the floor at X 0, Y 64, Z 0 and the leaderboard. Players stand at Y 65. Test reconnects and respawning. Check that missing player skins leave a default NPC with the correct label.
+## Navigating
+The iron sword opens duels. The gold sword queues ranked or unranked. The axe offers public and private FFA. The central chest opens party controls. The head, compass and comparator open your profile, guide and tools. Find the kit editor and settings under Tools. In a party the five shortcuts are invite, fights, members, party settings and leave.
 
-The recovery structure fills air in the standard lobby floor and decorations from Y 63 upward when floor blocks are missing. A 5×5 spawn pad and two blocks of headroom are reserved. Custom builds in that footprint may change. For a pristine lobby restore the bundled Lobby/region from the matching release while stopped, keeping a backup of your previous regions. Do not replace playerdata.
+The main stage shows participation counts. The rear boards show top kills and rotating clan, player and kit rankings. Native mannequins and text displays run in Paper. Signed skins use available local player profiles. Older clients may need a protocol translation fallback.
 
-The podium reads signed textures from local online profiles when updating a caption. Offline players and profiles without signed textures use the default skin. No username lookup runs in the leaderboard task.
+Unmarked arena folders still move intact into darkcore-backup-* beside server.jar. The six marked arena worlds reset at startup. Keep any custom arena edits outside disposable worlds.

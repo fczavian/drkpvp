@@ -1,4 +1,4 @@
-# World files in 0.4.2
+# World files in 0.5.0
 
 [server](server) contains seven Minecraft Java 1.21.11 Anvil worlds. Lobby is the default spawn. Editor holds private kit sessions. Duels hosts every ranked, unranked and direct duel. Party hosts party fights. ClanWars hosts wars. FFA and PrivateFFA separate public and private fights.
 
@@ -18,7 +18,7 @@ Duels, Party and ClanWars each hold 170 arenas. FFA and PrivateFFA each hold 18.
 |9|Moon Dial|Prism Flats|
 |10–17| |Rift Plain, Deep Quarry, Switchyard, Arrow Vale, Golden Grove, Iron Ring, Last Disc, Dune Fault|
 
-The lobby has gilded archways, stained-glass towers, amethyst rings, obsidian lighting and illuminated routes. Arena detail stays along the perimeter. The maps share a procedural architectural style and kit-specific floor, height and lane geometry. NPCs and decorative podium figures appear only on the running server.
+Moon Court is a timber bridge plaza framed by cherry trees, copper roofs and a gold crescent. The lobby geometry comes from court.py through worlds.py. The JAR includes the recovery structure and legacy geometry for migration. Rebuild the JAR after regenerating the map.
 
 ## Editing and verification
 

@@ -8,7 +8,7 @@ out=base
 mats=('air stone bedrock barrier dirt grass_block deepslate sandstone sand polished_blackstone_bricks blackstone crying_obsidian polished_deepslate sea_lantern purple_stained_glass obsidian red_nether_bricks polished_basalt chiseled_deepslate purpur_block moss_block amethyst_block stone_bricks copper_block quartz_block gilded_blackstone blackstone crimson_hyphae polished_blackstone obsidian ochre_froglight').split()
 def section(y,arr):
     values,inv=np.unique(arr.flatten(),return_inverse=True)
-    palette=List[C]([C(Name=S('minecraft:'+mats[i])) for i in values])
+    palette=List[C]([C(Name=S('minecraft:'+mats[i]),**({'Properties':C(persistent=S('true'))} if mats[i].endswith('_leaves') else {})) for i in values])
     state=C(palette=palette)
     if len(values)>1:
         bits=max(4,(len(values)-1).bit_length());step=64//bits
@@ -39,26 +39,15 @@ def build(item):
             if kit in ('Lobby','Editor'):
                 a[h]=12 if min(abs(x),abs(z))<=2 else 11 if b<0 else 10
             if b>0:a[h+1:h+b]=9;a[h+b]=13;a[h+b+1]=14
-            if kit=='Lobby':
-                small=min(abs(x),abs(z))
-                if 6<=d<=32 and small==3:a[h]=30 if d%4==0 else 25
-                if d in (8,21,32) and small>3:a[h]=21
-                if 25<=d<=27:
-                    if 4<=small<=5:a[65:78]=28;a[67:76]=11
-                    if small<=5:a[78-small//2:81-small//2]=25
-                    if small==0:a[77]=30
-                if 26<=d<=33 and small>=26:
-                    edge=d==33 or small==26
-                    if edge:a[65:86]=9;a[70:78]=14 if (x+z)%3==0 else 9
-                    a[86:88]=25
-                    if edge and (x+z)%2==0:a[88:91]=11;a[91]=30
-            elif kit!='Editor' and r-6<=d<r-1:
+            if kit not in ('Lobby','Editor') and r-6<=d<r-1:
                 u=(min(abs(x),abs(z))+id*2)%12
                 peak=5+id%5+int(3*math.sin((u+id)*math.pi/6))
                 if d==r-3 and u<3:a[h+1:h+peak+2]=15+id%10;a[h+peak+2]=13
                 if d==r-3 and id%3==0:a[h+10:h+12]=15+id%10
                 if d==r-5 and u==1:a[h]=30
     if kit=='Lobby':
+        from court import build_court
+        build_court(arr,mats)
         # Compact recovery structure for a default Paper void world.
         blocks=bytearray()
         for y,j,i in zip(*np.nonzero(arr[63:])):

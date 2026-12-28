@@ -3,12 +3,15 @@ header-footer:
   designs:
     default:
       header:
-        - "<#7B2FF7><bold>DARK <#E5193C>PVP</bold>"
-        - "&7Practice  &8•  &f%online% online"
+        - ""
+        - "&6&lDARK &b&lPVP"
+        - "&8&m          &r &fMOON COURT &8&m          "
+        - "&7Online &f%online%   &8•   &7Ping &a%ping% ms"
         - ""
       footer:
         - ""
-        - "&7Ping &f%ping% ms  &8•  &d/guide"
+        - "&b/queue  &8•  &6/party  &8•  &f/guide"
+        - ""
 tablist-name-formatting:
   enabled: true
   disable-condition: '%world%=disabledworld'
@@ -20,7 +23,7 @@ scoreboard-teams:
   invisible-nametags: false
   # https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Sorting-players-in-tablist
   sorting-types:
-    - "GROUPS:owner,admin,mod,helper,builder,vip,default"
+    - "GROUPS:owner,admin,mod,helper,baadshah,ustaad,jigar,default"
     - "PLACEHOLDER_A_TO_Z:%player%"
   case-sensitive-sorting: true
   can-see-friendly-invisibles: false
@@ -28,7 +31,7 @@ scoreboard-teams:
 
 # https://github.com/NEZNAMY/TAB/wiki/Feature-guide:-Playerlist-Objective
 playerlist-objective:
-  enabled: true
+  enabled: false
   value: "%ping%"
   fancy-value: "&7Ping: %ping%"
   title: "TAB" # Only visible on Bedrock Edition

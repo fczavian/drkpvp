@@ -2,7 +2,6 @@ package dark;
 
 import com.combatcore.CombatCorePlugin;
 import com.combatcore.manager.CombatManager;
-import de.oliver.fancynpcs.api.*;
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
@@ -103,7 +102,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
   final Map<UUID, Offer> offers = new HashMap<>();
   final Map<String, Terrain> templates = new HashMap<>();
   final List<Room> rooms = new ArrayList<>();
-  final List<Npc> npcs = new ArrayList<>();
+  final List<Host> npcs = new ArrayList<>();
 
   final Map<UUID, Long> lastCode = new HashMap<>();
   CombatManager combat;
@@ -216,7 +215,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
       Bukkit.getWorlds().forEach(this::rules);
       Bukkit.getPluginManager().registerEvents(this, this);
       Bukkit.getScheduler().runTaskTimer(this, this::tick, 20, 20);
-      later(80, this::buildNPCs);
+      buildNPCs();
       later(100, () -> warm(template("Sword", 0, false)));
       later(150, () -> warm(template("Editor", 0, false)));
       Bukkit.getScheduler().runTaskTimer(this, this::pets, 5, 5);
@@ -474,8 +473,14 @@ public final class DarkCore extends JavaPlugin implements Listener {
 
   public void onDisable() {
     alerts.stop();
+    List.copyOf(mirrors.keySet()).forEach(this::clearMirrors);
     rooms.forEach(r -> r.closed = true);
-    for (var n : npcs) FancyNpcsPlugin.get().getNpcManager().removeNpc(n);
+    for (var n : npcs) {
+      n.body.remove();
+      n.tag.remove();
+    }
+    hall.forEach(Entity::remove);
+    for (Chunk chunk : tickets) chunk.removePluginChunkTicket(this);
     for (Player p : List.copyOf(sessions.keySet())) {
       clearTag(p);
       p.getInventory().clear();
@@ -507,63 +512,63 @@ public final class DarkCore extends JavaPlugin implements Listener {
 
   Location safeSpawn() {
     for (int x = -2; x <= 2; x++)
-      for (int z = -2; z <= 2; z++) {
+      for (int z = -8; z <= -4; z++) {
         Block floor = hub.getBlockAt(x, 64, z);
         if (!floor.getType().isSolid() || floor.isLiquid())
-          floor.setType(Material.POLISHED_DEEPSLATE, false);
+          floor.setType(Material.SPRUCE_PLANKS, false);
       }
     for (int y = 65; y <= 66; y++) {
-      Block b = hub.getBlockAt(0, y, 0);
+      Block b = hub.getBlockAt(0, y, -6);
       if (!b.isPassable() || b.isLiquid()) b.setType(Material.AIR, false);
     }
-    return lobby.at(hub, 0, 0);
+    return new Location(hub, .5, 65, -5.5, 0, -8);
+  }
+
+  void structure(String name, boolean clear) throws IOException {
+    try (var in =
+        new DataInputStream(new BufferedInputStream(Objects.requireNonNull(getResource(name))))) {
+      Material[] palette = new Material[in.readUnsignedByte()];
+      for (int i = 0; i < palette.length; i++) palette[i] = Material.valueOf(in.readUTF());
+      int count = in.readInt();
+      for (int i = 0; i < count; i++) {
+        int x = in.readByte(), y = in.readUnsignedByte(), z = in.readByte();
+        Material mat = palette[in.readUnsignedByte()];
+        Block b = hub.getBlockAt(x, y, z);
+        if (clear) {
+          if (y >= 64 && b.getType() == mat && mat != Material.BARRIER)
+            b.setType(Material.AIR, false);
+        } else if (b.isEmpty()) {
+          if (mat.name().endsWith("_LEAVES")) {
+            var leaves = (org.bukkit.block.data.type.Leaves) mat.createBlockData();
+            leaves.setPersistent(true);
+            b.setBlockData(leaves, false);
+          } else b.setType(mat, false);
+        }
+      }
+    }
   }
 
   void ensureLobby() throws IOException {
-    int missing = 0;
+    boolean old =
+        hub.getBlockAt(3, 64, 8).getType() == Material.OCHRE_FROGLIGHT
+            && hub.getBlockAt(27, 78, 0).getType() == Material.GILDED_BLACKSTONE
+            && hub.getBlockAt(0, 64, 0).getType() == Material.POLISHED_DEEPSLATE;
+    boolean incomplete = false;
     for (int x = -35; x <= 35; x++)
-      for (int z = -35; z <= 35; z++) if (hub.getBlockAt(x, 64, z).isEmpty()) missing++;
-    if (missing > 0) {
-      try (var input =
-          new DataInputStream(
-              new BufferedInputStream(Objects.requireNonNull(getResource("lobby-repair.bin"))))) {
-        Material[] palette = new Material[input.readUnsignedByte()];
-        for (int i = 0; i < palette.length; i++) palette[i] = Material.valueOf(input.readUTF());
-        int count = input.readInt();
-        for (int i = 0; i < count; i++) {
-          int x = input.readByte(), y = input.readUnsignedByte(), z = input.readByte();
-          Material material = palette[input.readUnsignedByte()];
-          Block b = hub.getBlockAt(x, y, z);
-          if (b.isEmpty()) b.setType(material, false);
-        }
-      }
-      getLogger().info("Lobby repaired missing floor blocks: " + missing);
+      for (int z = -35; z <= 35; z++) if (hub.getBlockAt(x, 64, z).isEmpty()) incomplete = true;
+    if (old || incomplete) {
+      if (old) structure("legacy-lobby.bin", true);
+      structure("lobby-repair.bin", false);
+      getLogger().info(old ? "Upgraded legacy lobby to Moon Court" : "Recovered Moon Court");
     }
     hub.setSpawnLocation(safeSpawn());
     hub.setGameRule(GameRules.RESPAWN_RADIUS, 0);
-    if (!hub.getBlockAt(0, 64, 0).getType().isSolid()) throw new IOException("Unsafe lobby");
+    if (!hub.getBlockAt(0, 64, -6).getType().isSolid()) throw new IOException("Unsafe lobby");
   }
 
-  void podium(Npc statue, String champion, String caption) {
-    var data = statue.getData();
-    data.setDisplayName(caption).setMirrorSkin(false).setSkinData(null);
-    Player online = Bukkit.getPlayerExact(champion);
-    if (online != null) {
-      for (var prop : online.getPlayerProfile().getProperties()) {
-        if ("textures".equals(prop.getName())
-            && prop.getSignature() != null
-            && !prop.getValue().isBlank()) {
-          data.setSkinData(
-              new de.oliver.fancynpcs.api.skins.SkinData(
-                  champion,
-                  de.oliver.fancynpcs.api.skins.SkinData.SkinVariant.AUTO,
-                  prop.getValue(),
-                  prop.getSignature()));
-          break;
-        }
-      }
-    }
-    statue.updateForAll();
+  void podium(Host statue, String champion, String caption) {
+    applyProfile(statue.body, champion.isEmpty() ? null : Bukkit.getPlayerExact(champion));
+    statue.tag.setText("§6§l" + caption + "\n§7Top kills");
   }
 
   void home(Player p) {
@@ -644,7 +649,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
           });
       return;
     }
-    if (!p.hasPlayedBefore()) tell(p, "Use your compass to explore Dark PvP.");
+    if (!p.hasPlayedBefore()) tell(p, "Right click your compass for the guide.");
     if (rank(p) == 3) Bukkit.broadcastMessage(prefix + "§5Baadshah §f" + p.getName() + " joined");
   }
 
@@ -652,6 +657,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
   public void quit(PlayerQuitEvent e) {
     Player p = e.getPlayer();
     if (s(p) == null) return;
+    clearMirrors(p);
     s(p).quitting = true;
     if (s(p).state == State.EDITOR || s(p).preview != null) retire(s(p).preview);
     if (s(p).pet != null) s(p).pet.remove();
@@ -675,32 +681,25 @@ public final class DarkCore extends JavaPlugin implements Listener {
   }
 
   void bar(Player p) {
-    p.getInventory().clear();
-    String[] names =
-        s(p).party == null
-            ? new String[] {
-              "Duels",
-              "FFA",
-              "Party",
-              "Kit Editor",
-              "Profile",
-              "Private Arena",
-              "Settings",
-              "What can I do?"
-            }
-            : new String[] {"Invite", "Party FFA", "Members", "Party Settings", "Leave Party"};
-    Material[] items = {
-      Material.DIAMOND_SWORD,
-      Material.DIAMOND_AXE,
-      Material.NAME_TAG,
-      Material.BOOK,
-      Material.PLAYER_HEAD,
-      Material.NETHER_STAR,
-      Material.COMPARATOR,
-      Material.COMPASS
-    };
-    for (int i = 0; i < names.length; i++)
-      p.getInventory().setItem(i, icon(items[i], names[i], "Right click to open"));
+    var inv = p.getInventory();
+    inv.clear();
+    if (s(p).party != null) {
+      inv.setItem(0, icon(Material.NAME_TAG, "§aInvite", "Right click • Invite a player"));
+      inv.setItem(2, icon(Material.GOLDEN_SWORD, "§6Party fights", "Right click • Choose teams"));
+      inv.setItem(4, icon(Material.CHEST, "§6Members", "Right click • Manage party"));
+      inv.setItem(
+          6, icon(Material.COMPARATOR, "§fParty settings", "Right click • Access and teams"));
+      inv.setItem(8, icon(Material.RED_DYE, "§cLeave party", "Right click • Leave"));
+    } else {
+      inv.setItem(0, icon(Material.IRON_SWORD, "§bDuels", "Right click • Challenge a player"));
+      inv.setItem(1, icon(Material.GOLDEN_SWORD, "§6Queue", "Right click • Ranked or unranked"));
+      inv.setItem(2, icon(Material.IRON_AXE, "§cFree for all", "Right click • Public and private"));
+      inv.setItem(4, icon(Material.CHEST, "§aParty", "Right click • Create a party"));
+      inv.setItem(6, icon(Material.PLAYER_HEAD, "§dProfile", "Right click • Stats and cosmetics"));
+      inv.setItem(7, icon(Material.COMPASS, "§eGuide", "Right click • Modes and commands"));
+      inv.setItem(8, icon(Material.COMPARATOR, "§fTools", "Right click • Kits and preferences"));
+    }
+    inv.setHeldItemSlot(0);
   }
 
   boolean free(Player p) {
@@ -2027,25 +2026,49 @@ public final class DarkCore extends JavaPlugin implements Listener {
     if (!free(p) || e.getItem() == null) return;
     int i = p.getInventory().getHeldItemSlot();
     if (a.party != null) {
-      if (i == 4) leaveParty(p);
-      else if (i == 0) prompt(p, "Player name", "party invite ");
-      else party(p, new String[0]);
+      if (i == 8) leaveParty(p);
+      else if (i == 0 || i == 2) {
+        if (a.party.members.getFirst() != p) {
+          tell(p, "Only the party leader can do that.");
+          return;
+        }
+        if (i == 0) prompt(p, "Player name", "party invite ");
+        else {
+          party(p, new String[0]);
+          Runnable chooseFormat = a.actions.get(52);
+          if (chooseFormat != null) chooseFormat.run();
+        }
+      } else party(p, new String[0]);
       return;
     }
     switch (i) {
       case 0 -> duelMenu(p);
-      case 1 -> ffaMenu(p, false);
-      case 2 -> party(p, new String[0]);
-      case 3 -> choose(p, k -> edit(p, k));
-      case 4 -> stats(p);
-      case 5 -> ffaMenu(p, true);
-      case 6 -> settings(p);
+      case 1 -> queue(p);
+      case 2 -> {
+        menu(p, "Free for all");
+        button(p, 21, Material.IRON_AXE, "Public FFA", () -> ffaMenu(p, false));
+        button(p, 23, Material.NETHER_STAR, "Private FFA", () -> ffaMenu(p, true));
+      }
+      case 4 -> party(p, new String[0]);
+      case 6 -> stats(p);
       case 7 -> guide(p);
+      case 8 -> {
+        menu(p, "Tools");
+        button(p, 21, Material.ANVIL, "Kit editor", () -> choose(p, k -> edit(p, k)));
+        button(p, 23, Material.COMPARATOR, "Settings", () -> settings(p));
+      }
     }
   }
 
   @EventHandler
   public void right(PlayerInteractEntityEvent e) {
+    Host host = hosts.get(e.getRightClicked().getUniqueId());
+    if (host != null) {
+      e.setCancelled(true);
+      Player p = e.getPlayer();
+      if (e.getHand() == EquipmentSlot.HAND && free(p)) host.action.accept(p);
+      return;
+    }
     if (!fighting(e.getPlayer())) {
       e.setCancelled(true);
       if (e.getRightClicked() instanceof Player q && free(e.getPlayer())) duel(e.getPlayer(), q);
@@ -2108,7 +2131,9 @@ public final class DarkCore extends JavaPlugin implements Listener {
 
   @EventHandler
   public void mobs(CreatureSpawnEvent e) {
-    if (!(e.getEntity() instanceof ArmorStand)) e.setCancelled(true);
+    if (!(e.getEntity() instanceof ArmorStand)
+        && !(e.getEntity() instanceof Mannequin
+            && e.getEntity().getScoreboardTags().contains("dark_host"))) e.setCancelled(true);
   }
 
   @EventHandler
@@ -2328,6 +2353,7 @@ public final class DarkCore extends JavaPlugin implements Listener {
 
   void tick() {
     ticks++;
+    refreshHosts();
     for (Player p : List.copyOf(sessions.keySet())) {
       Session a = s(p);
       if (a != null
@@ -2436,41 +2462,48 @@ public final class DarkCore extends JavaPlugin implements Listener {
                 .map(Player::getName)
                 .findFirst()
                 .orElse("");
-    String text =
-        "§d"
-            + ranks[rank(p)]
-            + "\n§f"
-            + a.state
-            + " "
-            + (a.room == null ? a.queue : a.kit)
-            + "\n§7"
-            + (a.party == null
-                ? "Online " + Bukkit.getOnlinePlayers().size()
-                : "Party " + a.party.members.size())
-            + "\n§c"
-            + opponent
-            + "\n§fKills "
-            + stat(p, "Kills")
-            + " §8• §fStreak "
-            + a.streak
-            + "\n§7Ping "
-            + p.getPing()
-            + " ms";
+    boolean game = a.room != null;
+    int playing =
+        (int)
+            sessions.values().stream()
+                .filter(q -> q.state == State.MATCH || q.state == State.FFA)
+                .count();
+    String[] lines = {
+      "§8§m                        ",
+      "§6◆ §f" + p.getName(),
+      "§7  " + ranks[rank(p)],
+      " ",
+      game ? "§b⚔ §f" + a.kit : "§b● §7Online  §f" + Bukkit.getOnlinePlayers().size(),
+      game
+          ? "§7  " + (a.room.ffa() ? "Players  §f" + a.room.teams.size() : "vs  §f" + opponent)
+          : a.party != null
+              ? "§a◆ §7Party  §f" + a.party.members.size()
+              : "§c⚔ §7Fighting  §f" + playing,
+      "§a▴ §7Ping  §f" + p.getPing() + " ms",
+      "  ",
+      "§c⚔ §7Kills  §f" + stat(p, "Kills") + "  §8/  §7Deaths  §f" + stat(p, "Deaths"),
+      "§6★ §7Wins  §f" + stat(p, "Wins") + "  §8/  §7Streak  §f" + a.streak,
+      "§8§m                        ",
+      a.state == State.QUEUE
+          ? "§6Queue  §f" + a.queue
+          : game ? "§b" + a.state : "§7   /guide  §8•  §7/stats"
+    };
+    String text = String.join("\n", lines);
     if (a.lastBoard.equals(text)) return;
     if (a.board == null) {
       a.board = Bukkit.getScoreboardManager().getNewScoreboard();
-      Objective obj = a.board.registerNewObjective("dark", Criteria.DUMMY, "§5§lDARK §c§lPVP");
+      Objective obj = a.board.registerNewObjective("dark", Criteria.DUMMY, "§6§lDARK §b§lPVP");
+      obj.numberFormat(io.papermc.paper.scoreboard.numbers.NumberFormat.blank());
       obj.setDisplaySlot(DisplaySlot.SIDEBAR);
-      for (int i = 0; i < 6; i++) {
-        String id = "§" + i;
+      for (int i = 0; i < lines.length; i++) {
+        String id = "§" + Integer.toHexString(i);
         Team team = a.board.registerNewTeam("line" + i);
         team.addEntry(id);
-        obj.getScore(id).setScore(6 - i);
+        obj.getScore(id).setScore(lines.length - i);
       }
       p.setScoreboard(a.board);
     }
-    String[] lines = text.split("\n");
-    for (int i = 0; i < 6; i++) {
+    for (int i = 0; i < lines.length; i++) {
       Team t = a.board.getTeam("line" + i);
       if (!t.getPrefix().equals(lines[i])) t.setPrefix(lines[i]);
     }
@@ -2644,75 +2677,225 @@ public final class DarkCore extends JavaPlugin implements Listener {
           a[1]);
   }
 
-  void npc(int x, int z, String label, Consumer<Player> action) {
-    Location l = lobby.at(hub, x, z);
-    l.setYaw((float) Math.toDegrees(Math.atan2(x, -z)));
-    var d =
-        new NpcData("dark" + npcs.size(), new UUID(0, 0), l)
-            .setDisplayName(label)
-            .setMirrorSkin(true)
-            .setTurnToPlayer(true)
-            .setOnClick(
-                p ->
-                    later(
-                        1,
-                        () -> {
-                          if (free(p)) action.accept(p);
-                        }));
-    var api = FancyNpcsPlugin.get();
-    var n = api.getNpcAdapter().apply(d);
-    n.setSaveToFile(false);
-    n.create();
-    api.getNpcManager().registerNpc(n);
-    n.spawnForAll();
-    npcs.add(n);
+  record Host(Mannequin body, TextDisplay tag, Consumer<Player> action, String title) {}
+
+  final List<TextDisplay> hall = new ArrayList<>();
+  final Map<UUID, Host> hosts = new HashMap<>();
+  final Set<Chunk> tickets = new HashSet<>();
+
+  void keep(Location l) {
+    Chunk chunk = l.getChunk();
+    if (tickets.add(chunk)) chunk.addPluginChunkTicket(this);
+  }
+
+  TextDisplay sign(Location loc, String text) {
+    return sign(loc, text, true);
+  }
+
+  TextDisplay sign(Location loc, String text, boolean visible) {
+    keep(loc);
+    return hub.spawn(
+        loc,
+        TextDisplay.class,
+        d -> {
+          d.setVisibleByDefault(visible);
+          d.setPersistent(false);
+          d.setBillboard(Display.Billboard.VERTICAL);
+          d.setShadowed(true);
+          d.setDefaultBackground(false);
+          d.setBackgroundColor(Color.fromARGB(0, 0, 0, 0));
+          d.setLineWidth(220);
+          d.setViewRange(0.75f);
+          d.setBrightness(new Display.Brightness(15, 15));
+          d.setText(text);
+        });
+  }
+
+  void npc(int x, int z, String title, Material weapon, String suit, Consumer<Player> action) {
+    boolean raised = z >= 11 || z == -18;
+    Location loc = lobby.at(hub, x, z).add(0, raised ? 1 : 0, 0);
+    loc.setYaw((float) Math.toDegrees(Math.atan2(x, -z)));
+    keep(loc);
+    Mannequin body =
+        hub.spawn(
+            loc,
+            Mannequin.class,
+            m -> {
+              m.addScoreboardTag("dark_host");
+              m.setPersistent(false);
+              m.setInvulnerable(true);
+              m.setSilent(true);
+              m.setGravity(false);
+              m.setImmovable(true);
+              m.setCollidable(false);
+              m.setDescription(null);
+              m.setRemoveWhenFarAway(false);
+              var eq = m.getEquipment();
+              eq.setItemInMainHand(new ItemStack(weapon));
+              eq.setHelmet(new ItemStack(Material.valueOf(suit + "_HELMET")));
+              eq.setChestplate(new ItemStack(Material.valueOf(suit + "_CHESTPLATE")));
+              eq.setLeggings(new ItemStack(Material.valueOf(suit + "_LEGGINGS")));
+              eq.setBoots(new ItemStack(Material.valueOf(suit + "_BOOTS")));
+              if (raised)
+                eq.setItemInOffHand(
+                    new ItemStack(z == -18 ? Material.TOTEM_OF_UNDYING : Material.SHIELD));
+            });
+    var tag = sign(loc.clone().add(0, 2.23, 0), title + "\n§fRight click");
+    Host host = new Host(body, tag, action, title);
+    hosts.put(body.getUniqueId(), host);
+    npcs.add(host);
+  }
+
+  final Map<Player, List<Host>> mirrors = new HashMap<>();
+
+  void clearMirrors(Player p) {
+    var list = mirrors.remove(p);
+    if (list == null) return;
+    for (Host h : list) {
+      hosts.remove(h.body.getUniqueId());
+      h.body.remove();
+      h.tag.remove();
+    }
+    if (p.isOnline() && isEnabled())
+      for (Host h : npcs.subList(8, 12)) {
+        p.showEntity(this, h.body);
+        p.showEntity(this, h.tag);
+      }
+  }
+
+  void rankReflections(Player p) {
+    Location at = p.getLocation();
+    if (p.getWorld() != hub
+        || Math.abs(at.getX() - 15.5) > 9
+        || Math.abs(at.getZ()) > 14
+        || s(p).state != State.LOBBY) {
+      clearMirrors(p);
+      return;
+    }
+    if (mirrors.containsKey(p)) return;
+    List<Host> list = new ArrayList<>();
+    mirrors.put(p, list);
+    for (Host h : npcs.subList(8, 12)) {
+      var body =
+          hub.spawn(
+              h.body.getLocation(),
+              Mannequin.class,
+              m -> {
+                m.addScoreboardTag("dark_host");
+                m.setVisibleByDefault(false);
+                m.setPersistent(false);
+                m.setInvulnerable(true);
+                m.setGravity(false);
+                m.setImmovable(true);
+                m.setCollidable(false);
+                m.setDescription(null);
+                m.setRemoveWhenFarAway(false);
+                applyProfile(m, p);
+                m.getEquipment().setItemInMainHand(new ItemStack(Material.NETHER_STAR));
+              });
+      var tag = sign(h.tag.getLocation(), h.title + " §f" + p.getName() + "\n§7View perks", false);
+      Host mirror = new Host(body, tag, h.action, h.title);
+      list.add(mirror);
+      hosts.put(body.getUniqueId(), mirror);
+      p.hideEntity(this, h.body);
+      p.hideEntity(this, h.tag);
+      p.showEntity(this, body);
+      p.showEntity(this, tag);
+    }
+  }
+
+  void applyProfile(Mannequin m, Player p) {
+    if (p != null
+        && p.getPlayerProfile().getProperties().stream()
+            .anyMatch(v -> "textures".equals(v.getName()) && v.getSignature() != null))
+      m.setProfile(
+          io.papermc.paper.datacomponent.item.ResolvableProfile.resolvableProfile(
+              p.getPlayerProfile()));
+    else m.setProfile(Mannequin.defaultProfile());
+  }
+
+  void refreshHosts() {
+    if (npcs.size() != 16) return;
+    for (Player p : List.copyOf(sessions.keySet())) rankReflections(p);
+    for (Host h : List.copyOf(hosts.values())) {
+      Location pos = h.body.getLocation();
+      Player closest = null;
+      double distance = 36;
+      for (Player p : hub.getPlayers()) {
+        double d = p.getLocation().distanceSquared(pos);
+        if (d < distance && s(p) != null && !s(p).vanish && p.canSee(h.body)) {
+          distance = d;
+          closest = p;
+        }
+      }
+      if (closest != null)
+        pos.setDirection(
+            closest.getEyeLocation().toVector().subtract(h.body.getEyeLocation().toVector()));
+      else {
+        pos.setYaw((float) Math.toDegrees(Math.atan2(pos.getX() - .5, .5 - pos.getZ())));
+        pos.setPitch(0);
+      }
+      if (Math.abs(pos.getYaw() - h.body.getYaw()) > 2
+          || Math.abs(pos.getPitch() - h.body.getPitch()) > 2)
+        h.body.setRotation(pos.getYaw(), pos.getPitch());
+    }
+    int[] counts = new int[6];
+    for (Session a : sessions.values()) {
+      if (a.state == State.QUEUE && !a.queue.isBlank()) counts[2]++;
+      if (a.room == null || a.state == State.SPECTATING) continue;
+      switch (a.room.mode) {
+        case "duel" -> counts[1]++;
+        case "public" -> counts[3]++;
+        case "party" -> counts[4]++;
+        case "private" -> counts[5]++;
+      }
+    }
+    for (int i = 1; i <= 5; i++) {
+      Host h = npcs.get(i);
+      String label =
+          h.title
+              + "\n§f"
+              + counts[i]
+              + " §7"
+              + (i == 2 ? "queued" : counts[i] == 1 ? "player" : "players");
+      if (!label.equals(h.tag.getText())) h.tag.setText(label);
+    }
   }
 
   void buildNPCs() {
-    if (!Bukkit.getPluginManager().isPluginEnabled("FancyNpcs")) return;
-    new me.clip.placeholderapi.expansion.PlaceholderExpansion() {
-      public String getIdentifier() {
-        return "darkpvp";
-      }
-
-      public String getAuthor() {
-        return "DarkMC";
-      }
-
-      public String getVersion() {
-        return "1.0";
-      }
-
-      public boolean persist() {
-        return true;
-      }
-
-      public String onRequest(OfflinePlayer viewer, String id) {
-        return viewer != null && id.equals("viewer") ? viewer.getName() : "";
-      }
-    }.register();
-    npc(-3, 4, "Server Guide - Right Click", this::guide);
-    npc(-8, 15, "Duels", this::duelMenu);
-    npc(-4, 15, "Ranked", this::queue);
-    npc(0, 15, "FFA", p -> ffaMenu(p, false));
-    npc(4, 15, "Party", p -> party(p, new String[0]));
-    npc(8, 15, "Private FFA", p -> ffaMenu(p, true));
-    npc(-15, 3, "Kit Editor", p -> choose(p, k -> edit(p, k)));
-    npc(-15, -3, "Settings", this::settings);
+    keep(lobby.at(hub, 0, 18));
+    for (TextDisplay d : hub.getEntitiesByClass(TextDisplay.class))
+      if ("§5§lDARK §c§lPVP\n§fArena Plaza".equals(d.getText())) d.remove();
+    npc(-5, -1, "§e§lGUIDE", Material.WRITABLE_BOOK, "LEATHER", this::guide);
+    npc(5, 14, "§b§lDUELS", Material.DIAMOND_SWORD, "DIAMOND", this::duelMenu);
+    npc(0, 15, "§6§lQUEUE", Material.GOLDEN_SWORD, "NETHERITE", this::queue);
+    npc(-5, 14, "§c§lFFA", Material.NETHERITE_AXE, "IRON", p -> ffaMenu(p, false));
+    npc(10, 11, "§a§lPARTY", Material.TOTEM_OF_UNDYING, "GOLDEN", p -> party(p, new String[0]));
+    npc(-10, 11, "§d§lPRIVATE FFA", Material.MACE, "NETHERITE", p -> ffaMenu(p, true));
+    npc(-15, 0, "§b§lKIT EDITOR", Material.ANVIL, "IRON", p -> choose(p, k -> edit(p, k)));
+    npc(-15, -5, "§f§lSETTINGS", Material.COMPARATOR, "CHAINMAIL", this::settings);
     for (int i = 0; i < 4; i++) {
       int j = i;
-      npc(15, i * 4 - 6, ranks[i] + " %darkpvp_viewer%", p -> rankMenu(p, j));
+      npc(
+          15,
+          new int[] {-8, -3, 3, 8}[i],
+          "§6§l" + ranks[i].toUpperCase(Locale.ROOT),
+          Material.NETHER_STAR,
+          new String[] {"IRON", "GOLDEN", "DIAMOND", "NETHERITE"}[i],
+          p -> rankMenu(p, j));
     }
-    npc(0, -15, "Leaderboards", this::boards);
-    for (int i = 0; i < 3; i++) npc((i - 1) * 5, -19, "#" + (i + 1) + " Open", this::boards);
+    npc(0, -11, "§6§lRANKINGS", Material.BOOK, "GOLDEN", this::boards);
+    for (int i = 0; i < 3; i++)
+      npc(
+          new int[] {0, 9, -9}[i],
+          -18,
+          "§e#" + (i + 1) + " §fOpen",
+          Material.GOLDEN_APPLE,
+          new String[] {"GOLDEN", "IRON", "COPPER"}[i],
+          this::boards);
+    refreshHosts();
     holograms();
-    hub.spawn(
-        lobby.at(hub, 0, 18).add(0, 4, 0),
-        TextDisplay.class,
-        d -> {
-          d.setText("§5§lDARK §c§lPVP\n§fArena Plaza");
-          d.setBillboard(Display.Billboard.CENTER);
-        });
+    getLogger().info("Moon Court ready with " + hosts.size() + " native lobby hosts");
   }
 
   boolean punished(Player p, String type) {
@@ -3195,17 +3378,33 @@ public final class DarkCore extends JavaPlugin implements Listener {
           retire(w);
         },
         () -> getLogger().severe("ASYNC FAILED"));
-    Rules.require(hub.getBlockAt(3, 64, 8).getType() == Material.OCHRE_FROGLIGHT);
-    Rules.require(hub.getBlockAt(27, 78, 0).getType() == Material.GILDED_BLACKSTONE);
-    getLogger().info("ANVIL LOBBY DECORATION PASS");
+    Rules.require(hub.getBlockAt(0, 65, 15).getType() == Material.CHISELED_POLISHED_BLACKSTONE);
+    Rules.require(
+        hall.size() == 3 && hosts.size() >= 16 && hall.stream().allMatch(Entity::isValid));
+    for (Host h : npcs) {
+      Location at = h.body.getLocation();
+      Rules.require(
+          h.body.isValid()
+              && h.tag.isValid()
+              && h.body.isImmovable()
+              && h.action != null
+              && at.getBlock().isPassable()
+              && at.clone().add(0, 1, 0).getBlock().isPassable()
+              && at.subtract(0, 1, 0).getBlock().getType().isSolid());
+    }
+    var testBoard = Bukkit.getScoreboardManager().getNewScoreboard();
+    var demo = testBoard.registerNewObjective("practice", Criteria.DUMMY, "Dark PvP");
+    demo.numberFormat(io.papermc.paper.scoreboard.numbers.NumberFormat.blank());
+    Rules.require(demo.numberFormat() != null);
+    getLogger().info("MOON COURT PASS 16 live mannequins, 19 displays and clear pedestals");
     var statue = npcs.get(13);
-    String original = statue.getData().getDisplayName();
+    String original = statue.tag.getText();
     podium(statue, "opite", "#1 opite");
-    Rules.require(statue.getData().getDisplayName().equals("#1 opite"));
-    podium(statue, "", original);
+    Rules.require(statue.tag.getText().contains("#1 opite"));
+    statue.tag.setText(original);
     for (int x = -35; x <= 35; x++)
-      for (int z = -35; z <= 35; z++) Rules.require(hub.getBlockAt(x, 64, z).getType().isSolid());
-    Rules.require(safeSpawn().getBlock().isPassable() && hub.getBlockAt(0, 66, 0).isPassable());
+      for (int z = -35; z <= 35; z++) Rules.require(!hub.getBlockAt(x, 64, z).isEmpty());
+    Rules.require(safeSpawn().getBlock().isPassable() && hub.getBlockAt(0, 66, -6).isPassable());
     getLogger().info("LOBBY FLOOR AND OFFLINE PODIUM PASS");
     Slot w = grids.get("duel").take(template("UHC", 0, false));
     Rules.require(
@@ -3408,34 +3607,22 @@ public final class DarkCore extends JavaPlugin implements Listener {
   }
 
   void holograms() {
-    List<String> boards =
-        new ArrayList<>(
-            List.of(
-                "Kills",
-                "Wins",
-                "Kill Streak",
-                "Deaths",
-                "Win Streak",
-                "KDR",
-                "Clan kills",
-                "War wins",
-                "War rate"));
-    kits.base.keySet().forEach(k -> boards.add("ELO " + k));
+    var kitFields = new ArrayList<>(List.of("Kill Streak", "Win Streak", "KDR", "Deaths"));
+    kits.base.keySet().forEach(k -> kitFields.add("ELO " + k));
+    var boards =
+        List.of(List.of("Kills"), List.of("Wins", "Clan kills", "War wins", "War rate"), kitFields);
     for (int i = 0; i < boards.size(); i++) {
       int index = i;
-      TextDisplay display =
-          hub.spawn(
-              lobby.at(hub, (i % 9 - 4) * 5, -22 + i / 9 * 5).add(0, 5, 0),
-              TextDisplay.class,
-              d -> {
-                d.setBillboard(Display.Billboard.CENTER);
-                d.setPersistent(false);
-              });
-      String field = boards.get(i);
+      TextDisplay display = sign(lobby.at(hub, new int[] {0, 9, -9}[i], -21).add(0, 6, 0), "");
+      display.setViewRange(.45f);
+      hall.add(display);
+      var fields = boards.get(i);
+      var cursor = new java.util.concurrent.atomic.AtomicInteger();
       Bukkit.getScheduler()
           .runTaskTimerAsynchronously(
               this,
               () -> {
+                String field = fields.get(Math.floorMod(cursor.getAndIncrement(), fields.size()));
                 boolean clanBoard = field.equals("Clan kills") || field.startsWith("War ");
                 Map<String, Double> scores = new HashMap<>();
                 if (clanBoard) {
@@ -3469,23 +3656,31 @@ public final class DarkCore extends JavaPlugin implements Listener {
                                 .thenComparing(String::compareTo))
                         .limit(3)
                         .toList();
-                StringBuilder lines = new StringBuilder("§5§l" + field);
+                StringBuilder lines =
+                    new StringBuilder("§6§l" + field.toUpperCase(Locale.ROOT) + " §8• §fTOP 3");
+                if (top.isEmpty()) lines.append("\n§7Season open");
                 for (String id : top)
                   lines
                       .append("\n§f")
                       .append(id)
-                      .append(" §d")
-                      .append(String.format(Locale.ROOT, "%.2f", scores.get(id)));
+                      .append(" §b")
+                      .append(
+                          String.format(
+                              Locale.ROOT,
+                              field.equals("KDR")
+                                  ? "%.2f"
+                                  : field.equals("War rate") ? "%.1f%%" : "%.0f",
+                              scores.get(id)));
                 later(
                     1,
                     () -> {
                       if (index == 0 && npcs.size() >= 16)
                         for (int place = 0; place < 3; place++) {
                           String champion = place < top.size() ? top.get(place) : "";
-                          Npc statue = npcs.get(13 + place);
+                          Host statue = npcs.get(13 + place);
                           String caption =
                               "#" + (place + 1) + " " + (champion.isEmpty() ? "Open" : champion);
-                          if (!statue.getData().getDisplayName().equals(caption)) {
+                          if (!statue.tag.getText().contains(caption + "\n")) {
                             podium(statue, champion, caption);
                           }
                         }

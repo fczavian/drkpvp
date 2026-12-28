@@ -4,7 +4,7 @@ Keep production closed until completion. Record client versions, timings and ser
 
 ## Automated evidence
 
-Gradle verification runs duration and role caps, duplicate and out-of-range layout rejection, and 100,000 rating symmetry checks. The Paper console test loads the CombatCore manager and resolves its internal tag expiry method. It compares 17 inventory round trips, validates all 190 generated templates on startup, checks 16 registered NPC objects and tests candidate spawn coordinates across 170 duel layouts with 2–24 fighters. It mutates one UHC slot, compares a fresh slot in Duels, inspects floor, wall and ceiling and prepares a Crystal slot asynchronously. It does not prove GUI or combat behaviour. See reports and PROGRESS.md.
+Gradle verification runs duration and role caps, duplicate and out-of-range layout rejection, and 100,000 rating symmetry checks. The Paper console test loads the CombatCore manager and resolves its internal tag expiry method. It compares 17 inventory round trips, validates all 190 generated templates on startup, checks 16 valid mannequins, their pedestals and 19 valid displays and tests candidate spawn coordinates across 170 duel layouts with 2–24 fighters. It mutates one UHC slot, compares a fresh slot in Duels, inspects floor, wall and ceiling and prepares a Crystal slot asynchronously. It does not prove GUI or combat behaviour. See reports and PROGRESS.md.
 
 ## Owner tests at the end
 
@@ -20,3 +20,7 @@ Gradle verification runs duration and role caps, duplicate and out-of-range layo
 
 ## Shared world acceptance
 Run two UHC duels on the same layout while a party fight runs. Check spectator visibility, arena chat, fluids and projectiles. End one duel and verify the others continue unchanged. Check the next round starts clean. Confirm the world list stays at seven.
+
+## Moon Court player checks
+
+Use two 1.21.11 clients. Confirm all five stage NPCs appear from the bridge on join, after FFA and after reconnect. Test a right click on every station. Visit the rank row together and confirm each player sees their own name and skin when available. Check the hotbar gaps, party controls and inventory locks. Confirm sidebar numbers are hidden and TAB shows rank, online count and latency. Check display readability at different GUI scales and after a full restart.
