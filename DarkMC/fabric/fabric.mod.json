@@ -1,0 +1,1 @@
+{"schemaVersion":1,"id":"practice_capture","version":"1.0.0","name":"Practice Capture","environment":"client","entrypoints":{"client":["qa.Capture"]},"depends":{"fabricloader":">=0.18.4","minecraft":"1.21.11","java":">=21"}}

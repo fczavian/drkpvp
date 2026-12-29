@@ -1,0 +1,8 @@
+*
+!package*.json
+!tools.mjs
+!remote.mjs
+!viewer.mjs
+!launch.py
+!start.sh
+!PracticeCapture.jar

@@ -1,0 +1,28 @@
+name: Publish DarkMC Testing
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/darkmc.yml', 'DarkMC/**']
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and check the worker
+        working-directory: DarkMC
+        run: |
+          docker build -t ghcr.io/fczavian/darkmc-testing:1.0 --label org.opencontainers.image.source=https://github.com/fczavian/drkpvp .
+          docker run --rm --entrypoint sh ghcr.io/fczavian/darkmc-testing:1.0 -ec 'cd /opt/darkmc && node --check remote.mjs && test -r PracticeCapture.jar && xvfb-run -a java -version'
+      - name: Push image
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push ghcr.io/fczavian/darkmc-testing:1.0

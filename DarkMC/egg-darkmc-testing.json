@@ -1,0 +1,64 @@
+{
+  "_comment": "DarkMC Testing for Wings. Pull the image from GHCR.",
+  "meta": {
+    "version": "PTDL_v2",
+    "update_url": null
+  },
+  "exported_at": "2026-01-01T00:00:00+00:00",
+  "name": "DarkMC Testing",
+  "author": "darkmc@example.org",
+  "description": "Private Minecraft Java 1.21.11 QA worker. Use a private allocation behind HTTPS.",
+  "features": null,
+  "docker_images": {
+    "DarkMC Testing 1.0": "ghcr.io/fczavian/darkmc-testing:1.0"
+  },
+  "file_denylist": [
+    ".private/**"
+  ],
+  "startup": "/opt/darkmc/start.sh",
+  "config": {
+    "files": "{}",
+    "startup": "{\"done\": \"DarkMC MCP ready\"}",
+    "logs": "{}",
+    "stop": "stop"
+  },
+  "scripts": {
+    "installation": {
+      "script": "#!/bin/sh\nset -eu\ncd /mnt/server\nmkdir -p game/mods game/practice-mcp/screenshots\necho 'DarkMC data directories ready. First boot provisions the application.'\n",
+      "container": "alpine:3.22",
+      "entrypoint": "ash"
+    }
+  },
+  "variables": [
+    {
+      "name": "Practice host",
+      "description": "DNS name or IPv4 reachable from the worker. No scheme or port.",
+      "env_variable": "MC_HOST",
+      "default_value": "practice.example.invalid",
+      "user_viewable": true,
+      "user_editable": false,
+      "rules": "required|string|max:253",
+      "field_type": "text"
+    },
+    {
+      "name": "Practice port",
+      "description": "Minecraft game port, separate from the MCP allocation.",
+      "env_variable": "MC_PORT",
+      "default_value": "25565",
+      "user_viewable": true,
+      "user_editable": false,
+      "rules": "required|integer|between:1,65535",
+      "field_type": "text"
+    },
+    {
+      "name": "Fabric viewer",
+      "description": "1 installs Fabric on startup and requests Microsoft device sign-in. 0 runs bots only.",
+      "env_variable": "FABRIC_ENABLED",
+      "default_value": "0",
+      "user_viewable": true,
+      "user_editable": false,
+      "rules": "required|in:0,1",
+      "field_type": "text"
+    }
+  ]
+}
