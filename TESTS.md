@@ -37,3 +37,9 @@ Use disposable accounts and an isolated backup for destructive tests.
 3. Enter two editors concurrently. Inspect label spacing and chest privacy. Exercise all five pages, empty slots, refill, incompatible books, full inventory, dropping, offhand, escape, relog, code copy and match equip. Confirm ordinary kits cannot access supplies.
 4. Test admin only, reset only and both grants. Revoke permissions during capture and between confirmations. Check red, close, expired chat, double-click and stale codes. Verify a scoped reset leaves an unrelated saved layout usable. Test all-kit reset on the disposable database, restart and inspect both online and offline records.
 5. Use separate connections for qualifying fights. Toggle each stat node separately. Inspect counters, KDR, losses and monthly boards across relog. Play on every arena, check safe spawn, projectiles and traversal, then reuse a damaged slot. Record tick times under expected concurrency.
+
+## DarkMC worker checks
+
+Run `bash qa/darkmc/smoke.sh` from the repository root with Node 24, npm, Python 3 and loopback port 18082 free. The script regenerates the egg in a temporary directory, compares it byte for byte, installs locked dependencies and starts the worker locally with an ephemeral key. Passed missing and wrong token rejection, foreign origin rejection, discovery of capture, join, play and status, and an idle status call. No Minecraft connections are made.
+
+Run `bash qa/darkmc/check-image.sh` with Docker CLI and Buildx. It uses an empty Docker configuration and checks the reported 1.0 digest. Anonymous access failed before digest comparison. Verify any replacement digest against the trusted publishing run. A manifest check alone cannot verify layer downloads or actual Wings startup.

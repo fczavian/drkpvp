@@ -38,3 +38,9 @@ The world exporter and live generator share block runs. Designs are procedural v
 The full plugin-stack run in paper-final.txt covers the corrected chunk lifecycle. The full and reduced plugin runs use the same release JAR. The [reduced Paper check](reports/reduced-paper.txt) includes explicit SQLite initialization with the updated Sumo gates and CombatCore, LuckPerms, PlaceholderAPI and TAB. The original cold migration run includes a temporary watchdog report while the console diagnostic loads a fresh chunk. Online service failures are recorded in the logs.
 
 Run python3 check_scenes.py after building and copying the JAR into server/plugins. It checks the 188 combat scene resources against the shipped templates, clearance of central spawn areas and all 553 embedded Anvil files against the disk export. The check found an overhead structure crossing the Sumo spawn area. RC1 moves those gates beyond the ring. The rendered Greenvale preview uses a simple material palette and differs from the vanilla client.
+
+## DarkMC deployment checkpoint after 6064968
+
+The private repository egg already targets ghcr.io/fczavian/darkmc-testing:1.0. Anonymous Docker manifest inspection returned unauthorized. The GitHub integration received HTTP 403 on package metadata. Package visibility and the expected digest still need independent confirmation. Only the container package should be public. Leave this repository private.
+
+Local worker checks passed as described in TESTS.md. Wings installation, external HTTPS, remote client discovery, bot login and Fabric screenshots remain pending. Use a separate worker with a private allocation and Fabric disabled initially. Practice startup and the repository plugin descriptor both showed DarkCore RC2. No RC3 artifact was supplied in the testing ZIP. Verify a production backup before replacing any server files.
