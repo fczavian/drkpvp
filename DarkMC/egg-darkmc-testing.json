@@ -5,12 +5,12 @@
     "update_url": null
   },
   "exported_at": "2026-01-01T00:00:00+00:00",
-  "name": "DarkMC Testing 1.1 Cloudflare",
+  "name": "DarkMC Testing 1.1.1 Cloudflare",
   "author": "darkmc@example.org",
   "description": "Private Minecraft Java 1.21.11 QA worker. Cloudflare Tunnel to http://127.0.0.1:SERVER_PORT. Keep the allocation private.",
   "features": null,
   "docker_images": {
-    "DarkMC Testing 1.1": "ghcr.io/fczavian/darkmc-testing:1.1"
+    "DarkMC Testing 1.1.1": "ghcr.io/fczavian/darkmc-testing:1.1.1"
   },
   "file_denylist": [
     ".private/**"
