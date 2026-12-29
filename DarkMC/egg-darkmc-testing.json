@@ -5,12 +5,12 @@
     "update_url": null
   },
   "exported_at": "2026-01-01T00:00:00+00:00",
-  "name": "DarkMC Testing 1.1.2 Cloudflare",
+  "name": "DarkMC Testing 1.2 Nginx",
   "author": "darkmc@example.org",
-  "description": "Private Minecraft Java 1.21.11 QA worker. Cloudflare Tunnel to http://127.0.0.1:SERVER_PORT. Keep the allocation private.",
+  "description": "Private Minecraft Java 1.21.11 QA worker. Bind Wings to 127.0.0.1:25583 behind host Nginx. Never use a public allocation.",
   "features": null,
   "docker_images": {
-    "DarkMC Testing 1.1.2": "ghcr.io/fczavian/darkmc-testing:1.1.2"
+    "DarkMC Testing 1.2": "ghcr.io/fczavian/darkmc-testing:1.2"
   },
   "file_denylist": [
     ".private/**"
@@ -30,16 +30,6 @@
     }
   },
   "variables": [
-    {
-      "name": "Cloudflare Tunnel token",
-      "description": "Admin only. Paste only the remotely managed tunnel token. Never share it.",
-      "env_variable": "TUNNEL_TOKEN",
-      "default_value": "",
-      "user_viewable": false,
-      "user_editable": false,
-      "rules": "required|string|max:4096",
-      "field_type": "text"
-    },
     {
       "name": "Practice host",
       "description": "DNS name or IPv4 reachable from the worker. No scheme or port.",
