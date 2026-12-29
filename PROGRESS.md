@@ -44,3 +44,7 @@ Run python3 check_scenes.py after building and copying the JAR into server/plugi
 The private repository egg already targets ghcr.io/fczavian/darkmc-testing:1.0. Anonymous Docker manifest inspection returned unauthorized. The GitHub integration received HTTP 403 on package metadata. Package visibility and the expected digest still need independent confirmation. Only the container package should be public. Leave this repository private.
 
 Local worker checks passed as described in TESTS.md. Wings installation, external HTTPS, remote client discovery, bot login and Fabric screenshots remain pending. Use a separate worker with a private allocation and Fabric disabled initially. Practice startup and the repository plugin descriptor both showed DarkCore RC2. No RC3 artifact was supplied in the testing ZIP. Verify a production backup before replacing any server files.
+
+## Cloudflare Tunnel 1.1 published
+
+[Release workflow](https://github.com/fczavian/drkpvp/actions/runs/52624726340) succeeded. GHCR reported public visibility and a clean Docker configuration pulled all layers with matching digest. The 1.1 container rejected an invalid tunnel credential and served HTTP 401 on loopback with a simulated connector. See [setup instructions](qa/darkmc/TUNNEL.md). The 1.0 worker had previously reached readiness on Wings. The 1.1 image has not been deployed there. Cloudflare registration, HTTPS and authenticated remote calls remain pending.
