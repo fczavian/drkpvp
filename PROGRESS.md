@@ -52,3 +52,7 @@ Local worker checks passed as described in TESTS.md. Wings installation, externa
 ## 1.1.2 startup correction
 
 The 1.1 worker failed before Cloudflare sign-in. Both the egg and startup script enforced a 40-character minimum. Use the 1.1.2 egg and image together. The release separates absent and empty variables and delegates credential validity to cloudflared. Its anonymous manifest matched workflow 52627846119. No live worker settings were changed.
+
+## DarkMC 1.2
+
+Published the standalone worker without cloudflared in run 52631985881. Use [host Nginx and Certbot](qa/darkmc/nginx/README.md). The existing VPS, DNS and tunnel have not been modified.
