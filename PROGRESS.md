@@ -56,3 +56,7 @@ The 1.1 worker failed before Cloudflare sign-in. Both the egg and startup script
 ## DarkMC 1.2
 
 Published the standalone worker without cloudflared in run 52631985881. Use [host Nginx and Certbot](qa/darkmc/nginx/README.md). The existing VPS, DNS and tunnel have not been modified.
+
+## Private Practice live test
+
+Remote MCMCP login, NethPot queue, forfeit return and targeted Duels menu passed. Both bots disconnected and remain individually whitelisted for private testing. Remove their whitelist entries before public access. See TESTS.md for scope.

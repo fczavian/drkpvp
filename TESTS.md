@@ -53,3 +53,9 @@ For 1.1.2 run python3 qa/darkmc/token.py for eight synthetic input cases. The 24
 ## 1.2 standalone worker
 
 Verified anonymous manifest digest, SDK smoke test and egg regeneration. Local Nginx 1.26.3 with a temporary TLS certificate and test ports passed authentication guards, tool discovery and status. Installer passed bash syntax checks. Live Certbot issuance, renewal, Wings allocation isolation and DNS cutover remain untested.
+
+## Private Practice • first live MCMCP match
+
+PracticeQA1 and PracticeQA2 joined via the authenticated remote connector after individual whitelist additions. Both spawned at (0.5, 65, -5.5), grounded on oak planks with 20 HP. Both used hotbar slot 1 and opened the queue picker. QA1 showed 17 kit entries. Both clicked slot 10 and entered NethPot round 1 on Obsidian Court on opposite teams with netherite swords. QA1 ran /leave and remained still through the five-second prompt. QA1 received a defeat with zero hits. Both received result menus, rematch prompts and the original seven lobby hotbar items at spawn. After closing results QA1 interacted with QA2 and opened the targeted Duels picker. Both disconnected and status returned an empty bot list.
+
+This tested a forfeit only. Combat, full inventory contents, stats persistence, rematch execution, other queue kits and Fabric rendering remain unverified by this run.
