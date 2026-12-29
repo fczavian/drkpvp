@@ -48,3 +48,7 @@ Local worker checks passed as described in TESTS.md. Wings installation, externa
 ## Cloudflare Tunnel 1.1 published
 
 [Release workflow](https://github.com/fczavian/drkpvp/actions/runs/52624726340) succeeded. GHCR reported public visibility and a clean Docker configuration pulled all layers with matching digest. The 1.1 container rejected an invalid tunnel credential and served HTTP 401 on loopback with a simulated connector. See [setup instructions](qa/darkmc/TUNNEL.md). The 1.0 worker had previously reached readiness on Wings. The 1.1 image has not been deployed there. Cloudflare registration, HTTPS and authenticated remote calls remain pending.
+
+## 1.1.2 startup correction
+
+The 1.1 worker failed before Cloudflare sign-in. Both the egg and startup script enforced a 40-character minimum. Use the 1.1.2 egg and image together. The release separates absent and empty variables and delegates credential validity to cloudflared. Its anonymous manifest matched workflow 52627846119. No live worker settings were changed.

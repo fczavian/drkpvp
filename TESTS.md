@@ -47,3 +47,5 @@ Run `bash qa/darkmc/check-image.sh` with Docker CLI and Buildx. It uses an empty
 ## Cloudflare Tunnel 1.1
 
 The earlier 1.0 access failure is historical. The 1.1 anonymous manifest now matches the digest from workflow run 52624726340. Run bash qa/darkmc/check-image.sh to verify it. The SDK smoke test passed on 1.1 source. With locked dependencies installed in DarkMC, run python3 qa/darkmc/tunnel.py on Linux with port 18992 free. Passed missing token, unauthenticated 401, console shutdown and simulated tunnel process failure. The actual cloudflared binary rejected a dummy token. No live account or edge route was tested.
+
+For 1.1.2 run python3 qa/darkmc/token.py for eight synthetic input cases. The 24-character input passed local parsing and simulated connector startup. Invalid dummy credentials were rejected by cloudflared. SDK smoke checks passed. The image check script now targets 1.1.2. Actual registration remains unverified.
