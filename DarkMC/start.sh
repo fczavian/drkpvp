@@ -26,7 +26,7 @@ case "$TUNNEL_TOKEN" in
 esac
 trim_token
 [[ $TUNNEL_TOKEN =~ ^[a-zA-Z0-9_+/=-]+$ ]] || token_error 'unexpected characters. Paste only the tunnel token.'
-(( ${#TUNNEL_TOKEN} >= 40 && ${#TUNNEL_TOKEN} <= 4096 )) || token_error 'unexpected length. Copy the complete tunnel token.'
+(( ${#TUNNEL_TOKEN} <= 4096 )) || token_error 'value exceeds 4096 characters.'
 unset BASH_REMATCH
 [[ ${MC_HOST:-} =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*$ ]] || { echo 'Set MC_HOST to Practice DNS or IPv4'; exit 1; }
 for p in "${MC_PORT:-}" "${SERVER_PORT:-}";do

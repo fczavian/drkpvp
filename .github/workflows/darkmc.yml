@@ -18,15 +18,15 @@ jobs:
       - name: Build and check the worker
         working-directory: DarkMC
         run: |
-          docker build --provenance=false --platform linux/amd64 -t ghcr.io/fczavian/darkmc-testing:1.1.1 --label org.opencontainers.image.source=https://github.com/fczavian/drkpvp .
-          docker run --rm --entrypoint sh ghcr.io/fczavian/darkmc-testing:1.1.1 -ec 'cd /opt/darkmc && cloudflared --version && bash -n start.sh && node --check remote.mjs && test -r PracticeCapture.jar && xvfb-run -a java -version'
+          docker build --provenance=false --platform linux/amd64 -t ghcr.io/fczavian/darkmc-testing:1.1.2 --label org.opencontainers.image.source=https://github.com/fczavian/drkpvp .
+          docker run --rm --entrypoint sh ghcr.io/fczavian/darkmc-testing:1.1.2 -ec 'cd /opt/darkmc && cloudflared --version && bash -n start.sh && node --check remote.mjs && test -r PracticeCapture.jar && xvfb-run -a java -version'
       - name: Push image
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push --platform linux/amd64 ghcr.io/fczavian/darkmc-testing:1.1.1
-          docker manifest inspect ghcr.io/fczavian/darkmc-testing:1.1.1 >/dev/null
+          docker push --platform linux/amd64 ghcr.io/fczavian/darkmc-testing:1.1.2
+          docker manifest inspect ghcr.io/fczavian/darkmc-testing:1.1.2 >/dev/null
       - name: Check package metadata
         if: always()
         env:
