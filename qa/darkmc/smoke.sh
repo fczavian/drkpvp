@@ -9,10 +9,13 @@ cleanup() {
 }
 trap cleanup EXIT
 cp *.mjs package*.json make-egg.py "$tmp/"
+cp ../qa/darkmc/route-sdk.mjs "$tmp/"
+node ../qa/darkmc/fast.mjs
 (cd "$tmp" && python3 make-egg.py)
 cmp egg-darkmc-testing.json "$tmp/egg-darkmc-testing.json"
 cd "$tmp"
 npm ci --ignore-scripts --no-audit --no-fund
+node route-sdk.mjs
 umask 077
 mkdir .private
 node -e "require('fs').writeFileSync('.private/bearer',require('crypto').randomBytes(32).toString('hex'))"

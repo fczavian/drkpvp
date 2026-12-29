@@ -60,3 +60,7 @@ Published the standalone worker without cloudflared in run 52631985881. Use [hos
 ## Private Practice live test
 
 Remote MCMCP login, NethPot queue, forfeit return and targeted Duels menu passed. Both bots disconnected and remain individually whitelisted for private testing. Remove their whitelist entries before public access. See TESTS.md for scope.
+
+## DarkMC 1.3
+
+Published [the worker](https://github.com/fczavian/drkpvp/actions/runs/52639130460) and verified the anonymous manifest. [Controls and migration](qa/darkmc/FAST.md). The Practice connection does not manage the separate worker. Worker rollout, schema refresh and real-game timing remain pending.

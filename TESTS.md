@@ -59,3 +59,7 @@ Verified anonymous manifest digest, SDK smoke test and egg regeneration. Local N
 PracticeQA1 and PracticeQA2 joined via the authenticated remote connector after individual whitelist additions. Both spawned at (0.5, 65, -5.5), grounded on oak planks with 20 HP. Both used hotbar slot 1 and opened the queue picker. QA1 showed 17 kit entries. Both clicked slot 10 and entered NethPot round 1 on Obsidian Court on opposite teams with netherite swords. QA1 ran /leave and remained still through the five-second prompt. QA1 received a defeat with zero hits. Both received result menus, rematch prompts and the original seven lobby hotbar items at spawn. After closing results QA1 interacted with QA2 and opened the targeted Duels picker. Both disconnected and status returned an empty bot list.
 
 This tested a forfeit only. Combat, full inventory contents, stats persistence, rematch execution, other queue kits and Fabric rendering remain unverified by this run.
+
+## DarkMC 1.3
+
+Before rollout one live play state call at zero requested delay took 3504 ms. A separate synthetic SDK run with four 120 ms menu transitions completed a five-step route in 588 ms inside the worker. These measure different things. Run bash qa/darkmc/smoke.sh for SDK routing, invalid input, authentication, discovery, cancellation, identity checks and simulated sword timing. A stationary simulated peer produced 20 iterations and two swing attempts over 1028 ms. Live speed, hits and navigation remain unverified.
