@@ -1,3 +1,4 @@
+import { exclusive, stop, ready, route, spar, peer } from "./fast.mjs"
 import chat from "prismarine-chat"
 const Chat = chat("1.21.11")
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js"
@@ -15,7 +16,7 @@ export function shutdown() {
   for (const b of bots.values()) b.quit()
 }
 export function makeServer() {
-  const server = new McpServer({ name: "practice", version: "1.0.0" })
+  const server = new McpServer({ name: "practice", version: "1.3.0" })
   function tool(name, inputSchema, fn) {
     server.registerTool(name, { inputSchema }, async (args) => {
       const result = await fn(args)
@@ -95,7 +96,15 @@ export function makeServer() {
       })
       b.once("kicked", (r) => reject(Error(JSON.stringify(r).slice(0, 400))))
     })
-    await sleep(1600)
+    await ready(
+      () =>
+        bots.get(bot) !== b ||
+        (b.entity?.onGround &&
+          b.inventory.slots[36] &&
+          b.blockAt(b.entity.position.offset(0, -0.1, 0))),
+      1600,
+    )
+    if (bots.get(bot) !== b) throw Error("Disconnected at spawn")
     return state(b)
   })
   tool(
@@ -103,6 +112,9 @@ export function makeServer() {
     {
       bot: id,
       action: z.enum([
+        "route",
+        "spar",
+        "stop",
         "state",
         "command",
         "click",
@@ -113,84 +125,119 @@ export function makeServer() {
         "forward",
         "quit",
       ]),
+      steps: z
+        .array(
+          z.union([
+            z.object({ hotbar: z.number().int().min(0).max(8) }).strict(),
+            z
+              .object({
+                label: z.string().min(1).max(128),
+                slot: z.number().int().min(0).max(53).optional(),
+                title: z.string().max(160).optional(),
+              })
+              .strict(),
+          ]),
+        )
+        .min(1)
+        .max(8)
+        .optional()
+        .describe(
+          "route: first hotbar then exact unique menu labels or item IDs in successive menus",
+        ),
+      duration: z
+        .number()
+        .int()
+        .min(50)
+        .max(12000)
+        .optional()
+        .describe("Milliseconds for forward or QA-only spar"),
       command: z.string().optional(),
       slot: z.number().int().min(0).max(53).optional(),
       window: z.number().int().optional(),
-      wait: z.number().int().min(0).max(12000).default(600),
+      wait: z.number().int().min(0).max(12000).optional(),
     },
-    async ({ bot, action, command, slot, window, wait }) => {
+    async ({ bot, action, command, slot, window, wait, steps, duration }) => {
       const b = bots.get(bot)
       if (!b) throw Error("Disconnected")
-      switch (action) {
-        case "quit":
+      if (action === "quit" || action === "stop") {
+        stop(b)
+        if (action === "quit") {
           b.quit()
           return "closed"
-        case "command":
-          if (
-            !/^\/(queue|ffa|spawn|leave|party( (leave|invite PracticeQA[12]|join PracticeQA[12]))?|duel( PracticeQA[12])?|accept|deny|stats|leaderboard|settings|kiteditor|pa)$/.test(
-              command || "",
-            )
-          )
-            throw Error("Unsupported command")
-          b.chat(command)
-          break
-        case "click":
-          if (
-            !b.currentWindow ||
-            b.currentWindow.id !== window ||
-            !(slot < b.currentWindow.inventoryStart)
-          )
-            throw Error("Invalid menu or slot")
-          await b.clickWindow(slot, 0, 0)
-          break
-        case "close":
-          if (b.currentWindow) b.closeWindow(b.currentWindow)
-          break
-        case "use":
-          if (!(slot < 9)) throw Error("Hotbar only")
-          b.setQuickBarSlot(slot)
-          b.activateItem()
-          break
-        case "forward":
-          b.setControlState("forward", true)
-          await sleep(220)
-          b.clearControlStates()
-          break
-        case "attack":
-        case "interact": {
-          const other = [...bots.values()].find((o) => o !== b),
-            e = b.players[other?.username]?.entity
-          if (
-            !other ||
-            !e ||
-            !other._client.uuid ||
-            e.uuid !== other._client.uuid ||
-            e.id !== other.entity.id ||
-            e.position.distanceTo(b.entity.position) > 3
-          )
-            throw Error(
-              "No nearby QA peer " +
-                JSON.stringify([
-                  !!e,
-                  e?.id,
-                  other?.entity?.id,
-                  e?.uuid === other?._client.uuid,
-                  e?.position.distanceTo(b.entity.position),
-                ]),
-            )
-          await b.lookAt(e.position.offset(0, 1, 0), true)
-          if (action === "attack") b.attack(e)
-          else {
-            await b.activateEntityAt(e, e.position.offset(0, 1, 0))
-            await b.activateEntity(e)
-            b.swingArm("right")
-          }
-          break
         }
+        return state(b)
       }
-      await sleep(wait)
-      if (!bots.has(bot)) throw Error("Disconnected")
-      return state(b)
+      if (action === "state") {
+        if (wait) await sleep(wait)
+        if (bots.get(bot) !== b) throw Error("Disconnected")
+        return state(b)
+      }
+      return exclusive(b, async (signal) => {
+        const old = b.currentWindow
+        switch (action) {
+          case "route":
+            if (!steps) throw Error("Missing steps")
+            return route(b, steps, state, signal)
+          case "spar":
+            return {
+              ...(await spar(b, bots, duration ?? 5000, signal)),
+              ...state(b),
+            }
+          case "command":
+            if (
+              !/^\/(queue|ffa|spawn|leave|party( (leave|invite PracticeQA[12]|join PracticeQA[12]))?|duel( PracticeQA[12])?|accept|deny|stats|leaderboard|settings|kiteditor|pa)$/.test(
+                command || "",
+              )
+            )
+              throw Error("Unsupported command")
+            b.chat(command)
+            break
+          case "click":
+            if (
+              !b.currentWindow ||
+              b.currentWindow.id !== window ||
+              !(slot < b.currentWindow.inventoryStart)
+            )
+              throw Error("Invalid menu or slot")
+            await b.clickWindow(slot, 0, 0)
+            break
+          case "close":
+            if (b.currentWindow) b.closeWindow(b.currentWindow)
+            break
+          case "use":
+            if (!(slot < 9)) throw Error("Hotbar only")
+            b.setQuickBarSlot(slot)
+            b.activateItem()
+            break
+          case "forward":
+            b.setControlState("forward", true)
+            await sleep(duration ?? 220, undefined, { signal })
+            b.clearControlStates()
+            break
+          case "attack":
+          case "interact": {
+            const e = peer(b, bots, 3)
+            await b.lookAt(e.position.offset(0, 1, 0), true)
+            signal.throwIfAborted()
+            if (peer(b, bots, 3) !== e) throw Error("Peer changed")
+            if (action === "attack") b.attack(e)
+            else {
+              await b.activateEntityAt(e, e.position.offset(0, 1, 0))
+              await b.activateEntity(e)
+              b.swingArm("right")
+            }
+            break
+          }
+        }
+        if (wait !== undefined) await sleep(wait, undefined, { signal })
+        else if (["use", "click", "interact", "command"].includes(action)) {
+          await ready(() => b.currentWindow !== old, 320, signal)
+          await sleep(50, undefined, { signal })
+        }
+        signal.throwIfAborted()
+        if (bots.get(bot) !== b) throw Error("Disconnected")
+        return state(b)
+      })
     },
   )
   tool("capture", {}, async () => {
