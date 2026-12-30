@@ -135,3 +135,46 @@ assert.ok(!b.isFighting())
 console.log(
   "PASS autonomous round, tracking, obstacle, swings, collision, healing, stop and cleanup",
 )
+
+round()
+opponent.position = point(0, 0, 3.4)
+b.health = 20
+hit = true
+ticks(110)
+let drives = 0
+for (let i = 0; i < 60; i++) {
+  ticks(1)
+  if (keys.forward && keys.sprint) drives++
+}
+assert.ok(drives >= 40, 'recovery must leave time for a forward retry')
+assert.ok(b.pilot.recoveries > 0)
+b.entity.onGround = false
+b.entity.position = point(0, 1.15, -1)
+b.entity.velocity = point(0, 0.1, -0.35)
+ticks(1)
+assert.ok(keys.forward && !keys.jump && !keys.left && !keys.right)
+assert.equal(b.entity.velocity.z, -0.35)
+b.entity.onGround = true
+b.entity.position = point(0, 0, 0)
+const floor = b.blockAt
+b.blockAt = q => q.z > 0.9 && q.y < 1 ? {boundingBox:'block'} : floor(q)
+ticks(1)
+assert.ok(keys.jump && keys.forward)
+blocked = true
+b.blockAt = q => q.x > 0.8 ? {boundingBox:'block'} : floor(q)
+ticks(2)
+assert.ok(!keys.forward && keys.right && !keys.left)
+blocked = false
+b.blockAt = floor
+opponent.position = point(1, 0, 2.6)
+const beforeTurn = b.entity.yaw
+ticks(1)
+assert.ok(Math.abs(b.entity.yaw - beforeTurn) < 0.35)
+ticks(4)
+assert.equal(b.pilot.swings, 1)
+opponent.isValid = false
+ticks(1)
+assert.deepEqual(keys, {})
+b.emit("respawn")
+assert.ok(!b.isFighting())
+console.log("PASS stalled chase, airborne pursuit, steps, side exit, moving target and loss")

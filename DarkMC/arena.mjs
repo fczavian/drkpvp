@@ -9,6 +9,7 @@ export function arena(b, clock = () => performance.now()) {
     const using = fight.using
     fight = null
     b.pilot.phase = reason
+    b.pilot.motion = null
     b.clearControlStates()
     if (using) b.deactivateItem()
   }
@@ -51,6 +52,7 @@ export function arena(b, clock = () => performance.now()) {
       ticks: 0,
       swings: 0,
       heals: 0,
+      recoveries: 0,
     }
     fight = {
       start: now,
@@ -90,6 +92,7 @@ export function arena(b, clock = () => performance.now()) {
       f.using = false
     }
     function use(i) {
+      p.motion = null
       b.clearControlStates()
       b.setQuickBarSlot(i)
       b.activateItem()
@@ -115,6 +118,7 @@ export function arena(b, clock = () => performance.now()) {
       player.uuid !== e.uuid ||
       e === self
     ) {
+      p.motion = null
       b.clearControlStates()
       p.phase = "tracking"
       f.missing ??= now
@@ -147,7 +151,8 @@ export function arena(b, clock = () => performance.now()) {
       e.position.y + 1.25 - pos.y - 1.62,
       Math.hypot(dx, dz),
     )
-    const clamp = (x) => Math.max(-0.48, Math.min(0.48, x))
+    // Ease into the target, settling small residual errors in one tick.
+    const clamp = (x) => Math.sign(x) * Math.min(Math.abs(x), 0.48, 0.07 + Math.abs(x) * 0.62)
     b.look(
       self.yaw + clamp(delta),
       self.pitch + clamp(pitch - self.pitch),
@@ -155,13 +160,22 @@ export function arena(b, clock = () => performance.now()) {
     ).catch(() => {
       if (f === fight) end("look failed")
     })
-    if (now >= f.check) {
-      if (f.prev && dist > 3 && pos.distanceTo(f.prev) < 0.42) {
+    const grounded = !!self.onGround
+    p.grounded = grounded
+    p.yawError = +delta.toFixed(3)
+    // Airborne displacement isn't evidence of a blocked ground path.
+    if (!grounded || dist <= 3 || Math.abs(delta) >= 0.55) {
+      f.prev = undefined
+      f.avoid = 0
+      f.check = now + 550
+    } else if (now >= f.check) {
+      if (f.prev && pos.distanceTo(f.prev) < 0.42) {
         f.side *= -1
-        f.avoid = now + 650
+        f.avoid = now + 250
+        p.recoveries++
       }
       f.prev = pos.clone()
-      f.check = now + 550
+      f.check = Math.max(now, f.avoid) + 550
     }
     function terrain(angle) {
       const v = pos.offset(-Math.sin(angle) * 1.05, 0, -Math.cos(angle) * 1.05)
@@ -174,13 +188,24 @@ export function arena(b, clock = () => performance.now()) {
       if (solid(block(0)) && open(block(2))) return 2
       return open(block(0)) && solid(block(-1)) ? 1 : 0
     }
-    const front = terrain(yaw),
-      aligned = Math.abs(delta) < 0.55
-    const strafe = dist < 3.6 || !front || now < f.avoid
-    const side = now < f.avoid ? f.side : Math.floor(age / 900) % 2 ? 1 : -1
-    const lateral =
-      strafe && aligned && terrain(yaw + (side * Math.PI) / 2) === 1
-    const forward = aligned && !!front && dist > 2.25 && now >= f.avoid
+    const aligned = Math.abs(delta) < 0.55
+    // Keep steering through knockback without touching server velocity.
+    // Floor probes relative to airborne feet can miss the floor entirely.
+    const front = grounded ? terrain(self.yaw) : 1
+    const recovering = now < f.avoid
+    let side = recovering ? f.side : Math.floor(age / 900) % 2 ? 1 : -1
+    let lateral = false
+    if (grounded && aligned && (!front || recovering || (dist <= 3 && front === 1))) {
+      const clear = (dir) => terrain(self.yaw + dir * Math.PI / 2) === 1
+      lateral = clear(side)
+      if (!lateral) {
+        side *= -1
+        lateral = clear(side)
+      }
+      if (recovering) f.side = side
+    }
+    const forward = aligned && !!front && dist > 2.25 && !(recovering && lateral && front === 1)
+    p.motion = { forward, side: lateral ? side : 0, front: grounded ? front : null }
     b.setControlState("forward", forward)
     b.setControlState("sprint", forward && dist > 3)
     b.setControlState("jump", forward && front === 2 && !!self.onGround)
