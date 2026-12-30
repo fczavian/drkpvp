@@ -6,6 +6,7 @@ export function arena(b, clock = () => performance.now()) {
     enabled = true
   function end(reason) {
     if (!fight) return
+    b.duelConsuming = false
     const using = fight.using
     fight = null
     b.pilot.phase = reason
@@ -100,12 +101,24 @@ export function arena(b, clock = () => performance.now()) {
       return
     }
     p.ticks++
-    if (f.using && now >= f.until) {
+    if (
+      f.using &&
+      (now >= f.until ||
+        b.quickBarSlot !== f.useSlot ||
+        slots[f.useSlot]?.name !== f.useName ||
+        slots[f.useSlot]?.count < f.useCount)
+    ) {
       b.deactivateItem()
       f.using = false
+      b.duelConsuming = false
     }
     function use(i, kind = "drink") {
+      b.setControlState("sprint", false)
       b.setQuickBarSlot(i)
+      f.useSlot = i
+      f.useName = slots[i].name
+      f.useCount = slots[i].count
+      b.duelConsuming = true
       b.activateItem()
       f.using = kind
       f.until = now + 1800
@@ -192,6 +205,16 @@ export function arena(b, clock = () => performance.now()) {
       p.refillState =
         src < 0 ? "no healing reserve" : dest < 0 ? "no safe slot" : "swapping"
       if (dest >= 0 && src >= 0) {
+        // Do inventory work with released controls. Allow one simulation
+        // step to apply the release before shifting an item.
+        if (!f.refillStopped) {
+          b.clearControlStates()
+          p.motion = null
+          p.phase = "refill"
+          f.refillStopped = true
+          return
+        }
+        f.refillStopped = false
         p.refillAttempts++
         f.pending = true
         f.refill = now + 1000
@@ -202,14 +225,18 @@ export function arena(b, clock = () => performance.now()) {
           .finally(() => {
             f.pending = false
           })
+        return
       }
     }
+    f.refillStopped = false
+    if (f.pending && now < f.refill) return
     if (pot >= 0) p.refillState = "ready"
     const emergency =
       b.health <= 10 && pot >= 0 && !f.pending && now - f.splash >= 1100
     if (emergency && f.using === "apple" && f.until - now > 600) {
       b.deactivateItem()
       f.using = false
+      b.duelConsuming = false
     }
     if (!f.using && emergency && !f.throwing) {
       f.throwing = { slot: pot, deadline: now + 850 }
@@ -250,19 +277,21 @@ export function arena(b, clock = () => performance.now()) {
     // Ease into the target, settling small residual errors in one tick.
     const clamp = (x) =>
       Math.sign(x) * Math.min(Math.abs(x), 0.48, 0.07 + Math.abs(x) * 0.62)
-    // physicsTick precedes the movement update. Require the existing
+    // Before simulation, the current pose is the last published one. Require the existing
     // rotation to intersect the target before sending an attack.
     // A correction invalidates the previous viewpoint. Let the normal
     // movement update publish the new pose before acting on that ray.
     const settling = p.ticks <= (f.resyncUntil ?? -1)
+    const opening = Math.max(0, dist - (f.lastRange ?? dist))
+    f.lastRange = dist
     const inSight =
       !healing &&
       now >= f.ready &&
       now - f.hit >= 640 &&
       now - f.hurt >= 500 &&
-      dist <= 3 &&
-      Math.abs(delta) < 0.24 &&
-      b.entityAtCursor(3) === e
+      dist + Math.min(0.25, opening) <= 2.9 &&
+      Math.abs(delta) < 0.2 &&
+      b.entityAtCursor(2.9) === e
     if (inSight && settling) p.pausedAttacks++
     const aimedDown = self.pitch < -1.42
     b.look(
@@ -310,6 +339,8 @@ export function arena(b, clock = () => performance.now()) {
       velocity && dist > 0 ? -(velocity.x * dx + velocity.z * dz) / dist : 0
     p.awaySpeed = +away.toFixed(3)
     const retreat = healing || (dist < 1.95 && away < 0.1)
+    // Avoid reversing direction against an incoming impulse at close range.
+    const displaced = away > 0.1 && dist <= 2.58
     const back =
       grounded &&
       aligned &&
@@ -325,6 +356,7 @@ export function arena(b, clock = () => performance.now()) {
     if (
       grounded &&
       aligned &&
+      !displaced &&
       (healing || !front || recovering || (dist <= 3 && front === 1))
     ) {
       const clear = (dir) => terrain(self.yaw + (dir * Math.PI) / 2) === 1
@@ -336,7 +368,7 @@ export function arena(b, clock = () => performance.now()) {
       f.side = side
     }
     // Counter outward momentum early. Do not backpedal into a knockback.
-    const closeGap = dist > 2.58 || (away > 0.1 && dist > 2)
+    const closeGap = dist > 2.58 || (grounded && away > 0.1 && dist > 2)
     const forward =
       !healing &&
       !back &&
@@ -420,7 +452,7 @@ export function arena(b, clock = () => performance.now()) {
     if (last && fight.hurt - fight.hit < 500) last.hurtTick = p.ticks
   })
   b.on("messagestr", message)
-  b.on("physicsTick", () => {
+  b.on("duelInput", () => {
     try {
       tick()
     } catch {

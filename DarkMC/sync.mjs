@@ -42,7 +42,7 @@ export function syncPhysics(bot) {
   // Report the actual keys used by the simulation when they change.
   // Mineflayer's walking controls only report shift on this version.
   let last = 0
-  bot.on("physicsTick", () => {
+  function reportKeys() {
     if (bot.vehicle || client.state !== "play") {
       last = 0
       return
@@ -63,5 +63,48 @@ export function syncPhysics(bot) {
     )
     if (mask !== last) client.write("player_input", { inputs })
     last = mask
-  })
+  }
+
+  // Mineflayer's physicsTick fires AFTER simulation. Choose controls and
+  // yaw before integration so movement and the reported pose agree.
+  const physics = bot.physics
+  const simulate = physics.simulatePlayer
+  physics.simulatePlayer = (state, world) => {
+    bot.emit("duelInput")
+    reportKeys()
+    state.yaw = bot.entity.yaw
+    state.pitch = bot.entity.pitch
+    state.jumpQueued = bot.jumpQueued
+    // The protocol mapper names attribute 22 generic.movement_speed.
+    // Keep all server effects, but let physics apply sprint exactly once.
+    const key = physics.movementSpeedAttribute
+    const speed =
+      state.attributes?.["generic.movement_speed"] ?? state.attributes?.[key]
+    if (speed) {
+      const modifiers = speed.modifiers.filter(
+        (m) => !["minecraft:sprinting", "sprinting"].includes(m.uuid),
+      )
+      state.attributes = { ...state.attributes, [key]: { ...speed, modifiers } }
+    }
+    const c = state.control
+    const length = Math.hypot(c.forward - c.back, c.left - c.right)
+    // Scale acceleration input only. Never scale incoming velocity or drag.
+    const slowing = bot.duelConsuming === true
+    if (slowing || length > 1) {
+      const scale = (slowing ? 0.2 : 1) / Math.max(1, length)
+      state.control = {
+        ...c,
+        forward: c.forward * scale,
+        back: c.back * scale,
+        left: c.left * scale,
+        right: c.right * scale,
+        sprint: !slowing && c.sprint,
+      }
+    }
+    try {
+      return simulate(state, world)
+    } finally {
+      state.control = c
+    }
+  }
 }

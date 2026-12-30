@@ -94,7 +94,7 @@ function round(kind) {
 function ticks(n) {
   while (n--) {
     now += 50
-    b.emit("physicsTick")
+    b.emit("duelInput")
   }
 }
 round("chat")
@@ -327,4 +327,41 @@ msg("Defeat • 1 hits")
 assert.deepEqual(keys, {})
 console.log(
   "PASS full bar rescue, correction storm, aim reset, impact tracking and splash use",
+)
+
+slots[39].count = 4
+slots[10] = null
+b.health = 20
+opponent.position = point(0, 0, 2.96)
+round()
+ticks(125)
+assert.equal(b.pilot.swings, 0)
+opponent.position = point(0, 0, 2.55)
+ticks(1)
+assert.equal(b.pilot.swings, 1)
+b.health = 12
+ticks(1)
+assert.equal(b.duelConsuming, true)
+assert.ok(!keys.sprint && !keys.forward)
+b.health = 18
+slots[39].count--
+ticks(1)
+assert.equal(b.duelConsuming, false)
+assert.equal(b.quickBarSlot, 0)
+assert.equal(b.pilot.swings, 1)
+ticks(13)
+assert.equal(b.pilot.swings, 2)
+slots[10] = potion(24)
+ticks(1)
+assert.equal(b.pilot.phase, "refill")
+assert.deepEqual(keys, {})
+ticks(1)
+assert.deepEqual(keys, {})
+await Promise.resolve()
+await Promise.resolve()
+assert.equal(b.pilot.refillAttempts, 1)
+b.emit("death")
+assert.equal(b.duelConsuming, false)
+console.log(
+  "PASS reach margin, eating slowdown lifecycle, sword reset and stationary inventory swap",
 )

@@ -14,6 +14,7 @@ mf.createBot = ({ username }) => {
     username,
     version: "1.21.11",
     _client: new EventEmitter(),
+    physics: {simulatePlayer() {}},
     loadPlugin(plugin) {
       plugin(this)
       assert.equal(this._client.listenerCount("entity_velocity"), 1)

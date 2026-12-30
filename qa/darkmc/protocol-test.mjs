@@ -50,19 +50,79 @@ assert.equal(bot.entity.velocity.y, velocity.y - 0.1)
 assert.equal(bot.entity.velocity.z, 0)
 client.emit("entity_velocity", { entityId: 1, velocity })
 assert.equal(bot.entity.velocity.z, velocity.z)
+import { PlayerState } from "prismarine-physics"
+bot.inventory = { slots: [] }
+bot.entity.effects = {}
+bot.entity.onGround = true
+bot.entity.position.set(0, 64, 0)
+bot.entity.velocity.set(0, 0, 0)
+bot.entity.yaw = 0
+const world = {
+  getBlock(pos) {
+    const position = pos.floored()
+    return position.y < 64
+      ? {
+          type: 1,
+          position,
+          shapes: [[0, 0, 0, 1, 1, 1]],
+          boundingBox: "block",
+        }
+      : { type: 0, position, shapes: [], boundingBox: "empty" }
+  },
+}
+function step() {
+  const state = new PlayerState(bot, bot.controlState)
+  return bot.physics.simulatePlayer(state, world)
+}
 const sent = []
 client.write = (name, p) => {
   if (name === "player_input") sent.push(p.inputs)
 }
 bot.setControlState("back", true)
 bot.setControlState("right", true)
-bot.emit("physicsTick")
-bot.emit("physicsTick")
+step()
+step()
 bot.clearControlStates()
-bot.emit("physicsTick")
+step()
 assert.equal(sent.length, 2)
 assert.ok(sent[0].backward && sent[0].right && !sent[0].forward)
 assert.ok(Object.values(sent[1]).every((v) => !v))
+bot.once("duelInput", () => {
+  bot.setControlState("forward", true)
+})
+const walk = step()
+assert.ok(walk.pos.z < -0.09 && walk.pos.z > -0.11)
+bot.duelConsuming = true
+const slow = step()
+assert.ok(Math.abs(slow.pos.z / walk.pos.z - 0.2) < 1e-6)
+bot.setControlState("left", true)
+const diagonal = step()
+assert.ok(
+  Math.abs(Math.hypot(diagonal.pos.x, diagonal.pos.z) + slow.pos.z) < 1e-6,
+)
+client.emit("entity_velocity", { entityId: 1, velocity })
+const pushed = step()
+for (const axis of ["x", "y", "z"])
+  assert.ok(
+    Math.abs(pushed.pos[axis] - diagonal.pos[axis] - velocity[axis]) < 1e-6,
+  )
+bot.entity.velocity.set(0, 0, 0)
+bot.duelConsuming = false
+bot.setControlState("left", false)
+const attribute = {
+  value: 0.1,
+  modifiers: [
+    { uuid: "minecraft:sprinting", operation: 2, amount: 0.3 },
+    { uuid: "minecraft:effect.speed", operation: 2, amount: 0.4 },
+  ],
+}
+bot.entity.attributes = { "generic.movement_speed": attribute }
+bot.setControlState("sprint", true)
+assert.ok(Math.abs(step().pos.z / walk.pos.z - 1.4 * 1.3) < 1e-5)
+assert.equal(attribute.modifiers.length, 2)
+console.log(
+  "PASS simulated 20% use input, diagonal speed, independent knockback and speed effects",
+)
 bot.emit("end")
 console.log(
   "PASS real Mineflayer velocity, teleport deltas, input transitions and release",
