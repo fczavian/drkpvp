@@ -843,3 +843,31 @@ b.emit("death")
 console.log(
   "PASS airborne threat, landing reset, incoming crit, ledge-safe sidestep and correction",
 )
+
+opponent.position = point(0, 0, 2.35)
+round()
+ticks(110)
+b.emit("entityCriticalEffect", b.entity)
+opponent.position.y = 0.38
+ticks(1)
+assert.equal(b.pilot.dodges, 1)
+assert.ok(!keys.forward && !keys.jump)
+opponent.position.y = 0
+ticks(10)
+b.emit("entityHurt", b.entity, opponent)
+ticks(12)
+b.emit("entityHurt", b.entity, opponent)
+b.emit("duelImpulse")
+ticks(1)
+assert.deepEqual(keys, {})
+ticks(1)
+assert.equal(b.pilot.strategy, "break")
+assert.equal(b.pilot.breakAttempts, 1)
+assert.ok(keys.back && !keys.forward && !keys.jump)
+b.emit("entityHurt", opponent, b.entity)
+ticks(1)
+assert.notEqual(b.pilot.strategy, "break")
+b.emit("death")
+console.log(
+  "PASS early jump read, two-hit combo exit, impulse priority and counter reset",
+)

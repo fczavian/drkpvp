@@ -217,6 +217,17 @@ assert.equal(bot.pilot.critEffects, 2)
 console.log(
   "PASS second descent after landing, paired critical events and duplicate filtering",
 )
+for (let i = 0; i < 20 && strikes.length < 4; i++) integrate()
+assert.equal(bot.pilot.thirdLaunches, 1)
+assert.ok(strikes[3]?.[1] < 0)
+assert.equal(bot.pilot.tripleChains, 0)
+bot.emit("entityHurt", target, bot.entity)
+bot.emit("entityCriticalEffect", target)
+assert.equal(bot.pilot.bestCritChain, 3)
+assert.equal(bot.pilot.tripleChains, 1)
+console.log(
+  "PASS third descending strike with simulated damage and crit confirmations",
+)
 const before = bot.entity.position.clone()
 client.emit("entity_velocity", { entityId: 1, velocity })
 integrate()

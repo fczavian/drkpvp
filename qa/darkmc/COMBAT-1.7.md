@@ -210,3 +210,22 @@ not guaranteed misses. A height change alone cannot establish intent.
 
 Offline tests use simulated events and real Mineflayer physics. Verify
 critEffects, incomingCritEffects, chainJumps and dodges in deployed duels.
+
+### 1.7.10 third strike and combo exits
+
+The opite 1.7.9 trace had doubles at ticks 265/278 and 1340/1360.
+The next attacks were 53 ticks later (apple sampled in between) and
+18 ticks later (grounded). Snapshot spacing cannot resolve every decision.
+
+A paired double now gets a third-strike opportunity during recharge
+through 600 ms. Distinguish our own retreat from opponent travel at close
+range. Anticipated timing alone no longer cancels the third setup.
+Keep real threats, terrain, healing, corrections and cooldown authoritative.
+Use early rise cues after recent critical effects or learned timing.
+Two unanswered attributed hits 9–17 ticks apart open a short lateral
+exit on landing. During repeated corrections require consecutive cursor
+intersections before attacking.
+
+Track thirdLaunches, tripleChains, breakAttempts and aimHolds. The
+Mineflayer fixture uses simulated hit events. Measure live outcomes
+separately and retain the 20-tick adjacent paired crit definition.

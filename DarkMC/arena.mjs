@@ -112,6 +112,10 @@ export function arena(b, clock = () => performance.now()) {
       chainJumps: 0,
       critEffects: 0,
       bestCritChain: 0,
+      tripleChains: 0,
+      thirdLaunches: 0,
+      breakAttempts: 0,
+      aimHolds: 0,
       incomingCritEffects: 0,
       dodges: 0,
       fallingSwings: 0,
@@ -544,6 +548,20 @@ export function arena(b, clock = () => performance.now()) {
       (draining || vitals.weak || now - f.lastDamage < 650) &&
       effective <= (vitals.resistant ? 10 : 13)
     const unstable = p.ticks <= (f.unstableUntil ?? -1)
+    const previous = p.attempts.at(-1)
+    // Keep a confirmed double through landing. Only reserve enough time
+    // for a real descent within the original 20-tick chain definition.
+    const third =
+      previous?.chain >= 2 &&
+      p.ticks - previous.tick <= 20 &&
+      previous.tick > (f.lastCorrection ?? -1) &&
+      !unstable &&
+      !healing &&
+      !kite &&
+      b.health > 10 &&
+      !impaired(b)
+    const repeated = p.ticks - (f.incomingCrit ?? -Infinity) <= 24
+    const underCombo = p.ticks <= (f.breakUntil ?? -1)
     // React before descent. Ignore steps, single packet spikes and our
     // own launch of the target immediately after a hit.
     const dy = f.targetPos ? e.position.y - f.targetPos.y : 0
@@ -562,8 +580,8 @@ export function arena(b, clock = () => performance.now()) {
       f.rises = 0
       f.dodgeUntil = -1
     } else if (dy > 0.055) f.rises = (f.rises ?? 0) + 1
-    const repeated = p.ticks - (f.incomingCrit ?? -Infinity) <= 24
     const threat =
+      ((repeated || anticipate) && dy >= 0.22 && height >= 0.28) ||
       (f.rises >= 2 && height >= 0.58 && dy > 0) ||
       (dy < -0.04 && height > 0.32 && (anticipate || repeated))
     if (
@@ -576,17 +594,32 @@ export function arena(b, clock = () => performance.now()) {
       f.dodgeReady = p.ticks + 9
       f.dodgeSide = Math.abs(f.cross) > 0.04 ? -Math.sign(f.cross) : -f.side
     }
-    const evade = !!track && p.ticks <= f.dodgeUntil
+    // Two rapid attributed hits: leave the attack line on landing even
+    // if the next jump has not started. Never steer against an impulse.
+    const breaking =
+      underCombo &&
+      !healing &&
+      !unstable &&
+      self.onGround &&
+      !kite &&
+      dist < 3.25 &&
+      p.ticks > (f.resyncUntil ?? -1)
+    const evade = breaking || (!!track && p.ticks <= f.dodgeUntil)
     const defend =
       evade ||
-      (!healing && dist < 3 && !kite && (rush || anticipate || exposed))
-    p.strategy = evade
-      ? "dodge"
-      : defend
-        ? "space"
-        : kite
-          ? "pursue"
-          : "balanced"
+      (!healing &&
+        dist < 3 &&
+        !kite &&
+        (rush || (anticipate && !third) || exposed))
+    p.strategy = breaking
+      ? "break"
+      : evade
+        ? "dodge"
+        : defend
+          ? "space"
+          : kite
+            ? "pursue"
+            : "balanced"
     if (defend) p.defensiveTicks++
     f.targetPos = e.position.clone()
     const yaw = Math.atan2(-aimX, -aimZ)
@@ -632,7 +665,6 @@ export function arena(b, clock = () => performance.now()) {
     // Allow for opening distance over the next two ticks. Never expand
     // the existing cursor limit, especially after a corrected position.
     // A stale unconfirmed swing temporarily favors a closer retry.
-    const previous = p.attempts.at(-1)
     if (previous && !previous.checked && p.ticks - previous.tick >= 12) {
       previous.checked = true
       if (!previous.hurtTick) f.cautiousUntil = p.ticks + 24
@@ -642,15 +674,21 @@ export function arena(b, clock = () => performance.now()) {
     const separating = Math.max(opening, radial, 0)
     const safeRange = dist + Math.min(0.55, separating * 2) <= reach
     if (!safeRange && dist <= 2.8 && !healing) p.rangeHolds++
-    const inSight =
+    const rayReady =
       !healing &&
-      now >= f.ready &&
-      now - f.hit >= 640 &&
-      now - f.hurt >= 500 &&
+      now - f.hit >= (unstable ? 580 : 640) &&
       safeRange &&
       Math.abs(delta) < 0.2 &&
       b.entityAtCursor(reach) === e
-    if (inSight && settling) p.pausedAttacks++
+    // After repeated relocations require two consecutive views of the
+    // same reachable target, not just one transient cursor intersection.
+    const steady = f.rayTick === p.ticks - 1
+    const charged =
+      rayReady && now >= f.ready && now - f.hit >= 640 && now - f.hurt >= 500
+    const inSight = charged && (!unstable || steady)
+    if (rayReady) f.rayTick = p.ticks
+    if (charged && !inSight) p.aimHolds++
+    if (charged && settling) p.pausedAttacks++
     const pearlAligned =
       arc !== null &&
       Math.abs(self.pitch - arc) < 0.025 &&
@@ -750,7 +788,7 @@ export function arena(b, clock = () => performance.now()) {
         }
       }
     }
-    let side = evade ? f.dodgeSide : f.side
+    let side = breaking ? f.breakSide : evade ? f.dodgeSide : f.side
     let lateral = false
     if (
       grounded &&
@@ -806,7 +844,16 @@ export function arena(b, clock = () => performance.now()) {
       p.spacingTaps++
     }
     if ((f.using || (tap && !evade)) && back) lateral = false
-    if (evade && (back || lateral) && f.dodgeCounted !== f.dodgeUntil) {
+    if (breaking && (back || lateral) && f.breakCounted !== f.breakUntil) {
+      f.breakCounted = f.breakUntil
+      p.breakAttempts++
+    }
+    if (
+      evade &&
+      !breaking &&
+      (back || lateral) &&
+      f.dodgeCounted !== f.dodgeUntil
+    ) {
       p.dodges++
       f.dodgeCounted = f.dodgeUntil
     }
@@ -830,8 +877,8 @@ export function arena(b, clock = () => performance.now()) {
       previous?.falling &&
       previous.hurtTick &&
       previous.tick > (f.lastCorrection ?? -1) &&
-      now - f.hit <= 550 &&
-      opening < 0.09 &&
+      now - f.hit <= (third ? 600 : 550) &&
+      (opening < 0.09 || (third && radial <= 0.03 && horizontal <= 2.35)) &&
       !kite
     const jumpReady =
       grounded &&
@@ -878,7 +925,7 @@ export function arena(b, clock = () => performance.now()) {
       horizontal <= (chain ? 2.75 : 2.65) &&
       Math.abs(e.position.y - pos.y) < 0.5 &&
       now - f.hit >= (chain ? 250 : 280) &&
-      now - f.hit <= (chain ? 550 : 450) &&
+      now - f.hit <= (chain ? (third ? 600 : 550) : 450) &&
       now >= f.ready &&
       b.health > 10 &&
       !impaired(b) &&
@@ -901,6 +948,7 @@ export function arena(b, clock = () => performance.now()) {
       f.critUntil = p.ticks + 10
       p.critJumps++
       if (chain) p.chainJumps++
+      if (chain && third) p.thirdLaunches++
     }
     const falling =
       !grounded &&
@@ -914,11 +962,12 @@ export function arena(b, clock = () => performance.now()) {
       !impaired(b)
     f.lastY = pos.y
     const waitForFall =
-      f.critUntil >= p.ticks &&
+      (f.critUntil >= p.ticks ||
+        (third && velocity?.y > 0 && p.ticks - previous.tick <= 17)) &&
       !grounded &&
       !falling &&
       b.health > 10 &&
-      horizontal < 2.65 &&
+      horizontal < (third ? 2.75 : 2.65) &&
       opening < 0.14
     b.setControlState("back", back)
     p.motion = {
@@ -991,6 +1040,9 @@ export function arena(b, clock = () => performance.now()) {
     if (fight && clock() - fight.start > 5000) {
       b.pilot.corrections++
       fight.critUntil = 0
+      fight.rayTick = undefined
+      fight.breakUntil = -1
+      fight.dodgeUntil = -1
       fight.lastY = undefined
       fight.targetPos = undefined
       fight.closing = false
@@ -1024,6 +1076,7 @@ export function arena(b, clock = () => performance.now()) {
     const prior = p.attempts.at(-2)
     last.chain =
       prior?.crit && last.tick - prior.tick <= 20 ? prior.chain + 1 : 1
+    if (last.chain === 3) p.tripleChains++
     p.bestCritChain = Math.max(p.bestCritChain, last.chain)
   }
   b.on("entityCriticalEffect", (target) => {
@@ -1048,6 +1101,16 @@ export function arena(b, clock = () => performance.now()) {
       fight.lastDamage = clock()
       if (source?.uuid === fight.uuid) {
         const interval = p.ticks - fight.lastStrike
+        if (
+          interval >= 9 &&
+          interval <= 17 &&
+          fight.lastStrike > (fight.lastCorrection ?? -1) &&
+          !p.attempts.some((a) => a.hurtTick > fight.lastStrike)
+        ) {
+          fight.breakUntil = p.ticks + 9
+          fight.breakSide =
+            Math.abs(fight.cross) > 0.04 ? -Math.sign(fight.cross) : -fight.side
+        }
         if (interval >= 9 && interval <= 24) {
           fight.cadence = (fight.cadence ?? interval) * 0.5 + interval * 0.5
           fight.intervals++
@@ -1068,6 +1131,7 @@ export function arena(b, clock = () => performance.now()) {
     fight.hurt = clock()
     if (source !== b.entity) return
     p.hurtEvents++
+    fight.breakUntil = -1
     const last = p.attempts.at(-1)
     if (last && !last.hurtTick && fight.hurt - fight.hit < 500) {
       last.hurtTick = p.ticks
