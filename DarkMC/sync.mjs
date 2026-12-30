@@ -17,6 +17,7 @@ export function syncPhysics(bot) {
 
   // Position-relative and velocity-relative flags are independent.
   // Capture pre-teleport state before the built-in position listener.
+  let relocated = false
   const prior = new WeakMap()
   client.prependListener("position", (packet) => {
     if (!bot.entity) return
@@ -26,6 +27,7 @@ export function syncPhysics(bot) {
   client.on("position", (packet) => {
     const old = prior.get(packet)
     if (!old) return
+    relocated = true
     const { flags, dx, dy, dz } = packet
     let { x, y, z } = old.velocity
     if (flags.yawDelta) {
@@ -75,6 +77,14 @@ export function syncPhysics(bot) {
   const physics = bot.physics
   const simulate = physics.simulatePlayer
   physics.simulatePlayer = (state, world) => {
+    // A teleport carries no collision state. Check the new footprint
+    // before choosing ground acceleration or allowing a jump.
+    const moved = relocated
+    relocated = false
+    if (moved) {
+      bot.jumpQueued = false
+      state.onGround = bot.entity.onGround = supported(state.pos, world)
+    }
     bot.emit("duelInput")
     // A held use must not inherit sprint or a queued jump from pursuit.
     if (bot.duelConsuming) {
@@ -123,10 +133,44 @@ export function syncPhysics(bot) {
       physics.negligeableVelocity = 0
     }
     try {
-      return simulate(state, world)
+      const resting = moved && state.onGround && state.vel.y === 0
+      const next = simulate(state, world)
+      // A zero vertical step has no downward collision to detect.
+      if (
+        resting &&
+        next.pos.y === bot.entity.position.y &&
+        !next.isInWater &&
+        !next.isInLava &&
+        !bot.vehicle
+      )
+        next.onGround = supported(next.pos, world)
+      return next
     } finally {
       physics.negligeableVelocity = threshold
       state.control = c
     }
   }
+}
+
+// Test the player's 0.6 block footprint against actual collision boxes,
+// including partial blocks and shapes extending above their own cell.
+function supported(pos, world) {
+  const epsilon = 1e-7
+  for (let x = Math.floor(pos.x - 0.3); x <= Math.floor(pos.x + 0.3); x++)
+    for (let z = Math.floor(pos.z - 0.3); z <= Math.floor(pos.z + 0.3); z++)
+      for (let y = Math.floor(pos.y); y >= Math.floor(pos.y) - 2; y--) {
+        const block = world.getBlock(
+          pos.offset(x - pos.x, y - pos.y, z - pos.z),
+        )
+        for (const [x0, , z0, x1, top, z1] of block?.shapes ?? [])
+          if (
+            Math.abs(pos.y - y - top) < epsilon &&
+            pos.x + 0.3 > x + x0 + epsilon &&
+            pos.x - 0.3 < x + x1 - epsilon &&
+            pos.z + 0.3 > z + z0 + epsilon &&
+            pos.z - 0.3 < z + z1 - epsilon
+          )
+            return true
+      }
+  return false
 }

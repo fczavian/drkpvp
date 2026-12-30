@@ -13,13 +13,13 @@ function point(x, y, z) {
     y,
     z,
     clone() {
-      return point(x, y, z)
+      return point(this.x, this.y, this.z)
     },
     offset(a, b, c) {
-      return point(x + a, y + b, z + c)
+      return point(this.x + a, this.y + b, this.z + c)
     },
     distanceTo(p) {
-      return Math.hypot(x - p.x, y - p.y, z - p.z)
+      return Math.hypot(this.x - p.x, this.y - p.y, this.z - p.z)
     },
   }
 }
@@ -650,3 +650,62 @@ assert.equal(b.pilot.splashes, 2)
 assert.equal(b.pilot.followupPots, 1)
 b.emit("death")
 console.log("PASS reserve staging, impulse feedback and emergency double pot")
+
+b.health = 20
+opponent.position = point(0, 0, 3.05)
+round()
+ticks(110)
+for (let i = 0; i < 5; i++) {
+  opponent.position.z -= 0.16
+  ticks(1)
+}
+assert.equal(b.pilot.strategy, "space")
+assert.ok(keys.back && !keys.forward)
+for (let i = 0; i < 5; i++) {
+  opponent.position.z += 0.16
+  ticks(1)
+}
+assert.equal(b.pilot.strategy, "pursue")
+assert.ok(keys.forward && !keys.back)
+assert.ok(b.pilot.rangeHolds > 0)
+opponent.position.z = 2.22
+ticks(12)
+for (let i = 0; i < 3; i++) {
+  b.emit("entityHurt", b.entity, opponent)
+  ticks(10)
+  if (i < 2) ticks(3)
+}
+assert.equal(b.pilot.strikeInterval, 13)
+assert.equal(b.pilot.strategy, "space")
+assert.ok(keys.back)
+ticks(8)
+assert.equal(b.pilot.strategy, "balanced")
+b.emit("death")
+round()
+ticks(110)
+assert.equal(b.pilot.strikeInterval, undefined)
+assert.equal(b.pilot.defensiveTicks, 0)
+for (let i = 0; i < 3; i++) {
+  b.emit("forcedMove")
+  ticks(5)
+}
+assert.ok(!keys.left && !keys.right && !keys.jump)
+opponent.position.z = 3.1
+b.entity.onGround = false
+b.entity.velocity = point(0, 0.22, -0.26)
+b.emit("duelImpulse")
+ticks(3)
+assert.equal(b.pilot.impulseHolds, 2)
+assert.ok(!keys.forward)
+assert.equal(b.entity.velocity.z, -0.26)
+ticks(1)
+assert.ok(keys.forward)
+opponent.position.z = 2.22
+b.entity.onGround = true
+b.entity.velocity = point(0, 0, 0)
+ticks(20)
+assert.ok(keys.left || keys.right)
+b.emit("death")
+console.log(
+  "PASS rush reversal, learned strike spacing, round reset and correction recovery",
+)

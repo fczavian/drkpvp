@@ -134,3 +134,22 @@ These counts do not establish why any individual swing missed.
 
 Local fixtures cover these decisions. Compare scoreboard hits, corrections,
 impacts, spacingTaps, followupPots and neutralTicks in a deployed round.
+
+### 1.7.7 correction recovery and opponent adaptation
+
+The opite 1.7.6 round recorded 66 of 72 corrections after tick 1905.
+Snapshots show correlation with impulses, not a definitive packet-level cause.
+
+* Recheck collision shapes after relocation before selecting ground or air
+  acceleration. Preserve subsequent velocity packets and clear queued jumps.
+* Three corrections within 40 ticks trigger conservative movement for 20
+  ticks. Allow outward airborne knockback to settle before resuming pursuit.
+* Track signed opponent travel each tick and estimate attack intervals from
+  attributed damage. Two intervals support a short defensive spacing window.
+  Round-local estimates reset on each new duel. No model files are written.
+* Check separation and the existing cursor ray. An unconfirmed attempt
+  temporarily tightens range. Inspect strategy, strikeInterval, defensiveTicks,
+  impulseHolds and rangeHolds alongside scoreboard hits and forced moves.
+
+Fixtures exercise controller decisions and Mineflayer physics. Check Grim
+and scoreboard results separately in a deployed duel.

@@ -18,7 +18,7 @@ export function shutdown() {
   for (const b of bots.values()) b.quit()
 }
 export function makeServer() {
-  const server = new McpServer({ name: "practice", version: "1.7.6" })
+  const server = new McpServer({ name: "practice", version: "1.7.7" })
   function tool(name, inputSchema, fn) {
     server.registerTool(name, { inputSchema }, async (args) => {
       const result = await fn(args)
@@ -448,7 +448,7 @@ export function makeServer() {
     bots: [...bots.keys()],
     fabric: process.env.FABRIC_ENABLED === "1",
     version: "1.21.11",
-    worker: "1.7.6",
+    worker: "1.7.7",
   }))
   return server
 }

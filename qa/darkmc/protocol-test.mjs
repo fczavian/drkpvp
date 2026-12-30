@@ -75,6 +75,33 @@ function step() {
   const state = new PlayerState(bot, bot.controlState)
   return bot.physics.simulatePlayer(state, world)
 }
+const moveTo = (y) =>
+  client.emit("position", {
+    ...teleport,
+    flags: {},
+    x: 0,
+    y,
+    z: 0,
+    dx: 0,
+    dy: 0,
+    dz: 0,
+  })
+bot.jumpQueued = true
+moveTo(64.35)
+assert.equal(step().onGround, false)
+assert.equal(bot.jumpQueued, false)
+moveTo(64)
+assert.equal(step().onGround, true)
+moveTo(64)
+client.emit("entity_velocity", { entityId: 1, velocity })
+const lifted = step()
+assert.equal(lifted.onGround, false)
+assert.ok(Math.abs(lifted.pos.y - 64 - velocity.y) < 1e-6)
+moveTo(64)
+bot.entity.yaw = 0
+console.log(
+  "PASS corrected floor, airborne relocation and later server impulse",
+)
 const sent = []
 client.write = (name, p) => {
   if (name === "player_input") sent.push(p.inputs)

@@ -45,6 +45,7 @@ export function arena(b, clock = () => performance.now()) {
         b.health > 10
           ? b.pilot.ticks + 7
           : 0
+      fight.impulseTick = b.pilot.ticks
       b.pilot.impulses++
     }
   })
@@ -100,6 +101,10 @@ export function arena(b, clock = () => performance.now()) {
       pearlsSpent: 0,
       impulses: 0,
       spacingTaps: 0,
+      strategy: "balanced",
+      defensiveTicks: 0,
+      rangeHolds: 0,
+      impulseHolds: 0,
       followupPots: 0,
       neutralTicks: 0,
       chaseJumps: 0,
@@ -128,6 +133,10 @@ export function arena(b, clock = () => performance.now()) {
       jump: -Infinity,
       pearl: -Infinity,
       critUntil: 0,
+      trend: 0,
+      corrections: [],
+      lastStrike: -Infinity,
+      cautiousUntil: 0,
       heal: -Infinity,
       appleDone: -Infinity,
       retrySplash: 0,
@@ -454,6 +463,23 @@ export function arena(b, clock = () => performance.now()) {
       !f.targetPos || horizontalSpeed >= 0.45 || healing || dist > 4
         ? 0
         : (f.cross ?? 0) * 0.65 + cross * 0.35
+    // Learn from the opponent's own displacement, not our knockback.
+    // Discount old evidence quickly when they switch directions.
+    const radial =
+      f.targetPos && horizontalSpeed < 0.45 && dist > 0 && dist < 6
+        ? ((e.position.x - f.targetPos.x) * dx +
+            (e.position.z - f.targetPos.z) * dz) /
+          dist
+        : 0
+    f.trend = f.trend * 0.75 + radial * 0.25
+    const rush = f.trend < -0.075
+    const kite = f.trend > 0.075
+    const untilStrike = f.lastStrike + (f.cadence ?? 0) - p.ticks
+    const anticipate = f.intervals >= 2 && untilStrike >= 0 && untilStrike <= 4
+    const defend = !healing && dist < 3 && !kite && (rush || anticipate)
+    const unstable = p.ticks <= (f.unstableUntil ?? -1)
+    p.strategy = defend ? "space" : kite ? "pursue" : "balanced"
+    if (defend) p.defensiveTicks++
     f.targetPos = e.position.clone()
     const yaw = Math.atan2(-aimX, -aimZ)
     const delta = Math.atan2(Math.sin(yaw - self.yaw), Math.cos(yaw - self.yaw))
@@ -497,13 +523,23 @@ export function arena(b, clock = () => performance.now()) {
     f.lastRange = dist
     // Allow for opening distance over the next two ticks. Never expand
     // the existing cursor limit, especially after a corrected position.
-    const reach = p.ticks <= (f.walkUntil ?? 0) ? 2.65 : 2.8
+    // A stale unconfirmed swing temporarily favors a closer retry.
+    const previous = p.attempts.at(-1)
+    if (previous && !previous.checked && p.ticks - previous.tick >= 12) {
+      previous.checked = true
+      if (!previous.hurtTick) f.cautiousUntil = p.ticks + 24
+    }
+    const cautious = unstable || p.ticks <= f.cautiousUntil
+    const reach = cautious ? 2.55 : p.ticks <= (f.walkUntil ?? 0) ? 2.65 : 2.8
+    const separating = Math.max(opening, radial, 0)
+    const safeRange = dist + Math.min(0.55, separating * 2) <= reach
+    if (!safeRange && dist <= 2.8 && !healing) p.rangeHolds++
     const inSight =
       !healing &&
       now >= f.ready &&
       now - f.hit >= 640 &&
       now - f.hurt >= 500 &&
-      dist + Math.min(0.35, opening * 2) <= reach &&
+      safeRange &&
       Math.abs(delta) < 0.2 &&
       b.entityAtCursor(reach) === e
     if (inSight && settling) p.pausedAttacks++
@@ -572,7 +608,8 @@ export function arena(b, clock = () => performance.now()) {
       dist < 2.42 &&
       opening < 0.06 &&
       p.ticks <= (f.tapUntil ?? -1)
-    const retreat = healing || tap || (dist < 1.95 && away < 0.1)
+    const retreat =
+      healing || tap || (dist < (defend ? 2.35 : 1.95) && away < 0.1)
     // Avoid reversing direction against an incoming impulse at close range.
     const displaced = away > 0.1 && dist <= 2.58
     const back =
@@ -611,6 +648,7 @@ export function arena(b, clock = () => performance.now()) {
       grounded &&
       aligned &&
       !displaced &&
+      !(unstable && front && !recovering && !healing) &&
       (healing || !front || recovering || (dist <= 3 && front === 1))
     ) {
       const clear = (dir) => terrain(self.yaw + (dir * Math.PI) / 2) === 1
@@ -627,10 +665,19 @@ export function arena(b, clock = () => performance.now()) {
     f.closing =
       !healing &&
       aligned &&
-      (dist > (f.closing ? 2.38 : 2.58) ||
+      (dist > (f.closing ? 2.38 : cautious || kite ? 2.48 : 2.58) ||
         (dist > 2.45 && opening > 0.08 && opening < 0.45))
     const closeGap = f.closing || (grounded && away > 0.1 && dist > 2)
+    // During repeated corrections let an outward airborne impulse
+    // settle before driving forward. Always keep server velocity intact.
+    const drift =
+      unstable &&
+      !grounded &&
+      away > 0.1 &&
+      p.ticks - (f.impulseTick ?? -Infinity) <= 3
+    if (drift && closeGap) p.impulseHolds++
     const forward =
+      !drift &&
       !healing &&
       !back &&
       aligned &&
@@ -665,6 +712,8 @@ export function arena(b, clock = () => performance.now()) {
       !settling &&
       (self.velocity?.y ?? 0) <= 0 &&
       now - f.jump >= 700 &&
+      !unstable &&
+      !defend &&
       !self.isInWater &&
       !self.isInLava &&
       !self.isInWeb &&
@@ -819,6 +868,13 @@ export function arena(b, clock = () => performance.now()) {
       const tick = b.pilot.ticks
       if (tick - (fight.lastCorrection ?? -Infinity) <= 3)
         fight.neutralUntil = tick + 1
+      fight.trend = 0
+      fight.corrections = fight.corrections.filter((t) => tick - t < 40)
+      fight.corrections.push(tick)
+      if (fight.corrections.length >= 3) {
+        fight.unstableUntil = tick + 20
+        fight.turn = clock() + 250
+      }
       fight.lastCorrection = tick
       fight.resyncUntil = b.pilot.ticks + 1
       fight.walkUntil = b.pilot.ticks + 8
@@ -833,6 +889,19 @@ export function arena(b, clock = () => performance.now()) {
     if (target === b.entity) {
       p.incoming++
       fight.lastDamage = clock()
+      if (source?.uuid === fight.uuid) {
+        const interval = p.ticks - fight.lastStrike
+        if (interval >= 9 && interval <= 24) {
+          fight.cadence = (fight.cadence ?? interval) * 0.5 + interval * 0.5
+          fight.intervals++
+          p.strikeInterval = Math.round(fight.cadence)
+        } else if (interval > 24) {
+          fight.intervals = 0
+          fight.cadence = undefined
+          p.strikeInterval = null
+        }
+        if (interval >= 9) fight.lastStrike = p.ticks
+      }
       const record = { tick: p.ticks, ticks: 0, rise: 0, horizontal: 0 }
       p.impacts.push(record)
       if (p.impacts.length > 6) p.impacts.shift()
