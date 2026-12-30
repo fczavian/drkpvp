@@ -153,3 +153,38 @@ Snapshots show correlation with impulses, not a definitive packet-level cause.
 
 Fixtures exercise controller decisions and Mineflayer physics. Check Grim
 and scoreboard results separately in a deployed duel.
+
+### 1.7.8 food, absorption and active hands
+
+The [Java 1.21.11 item components](https://github.com/misode/mcmeta/blob/1.21.11-summary/item_components/data.json)
+give both apples 4 nutrition and 9.6 saturation, capped by the resulting food level.
+The packaged food table instead lists 76.8 saturation. Use the server's
+update_health values and player_absorption metadata for decisions.
+
+| Vanilla effect | Regular golden apple | Enchanted golden apple |
+| --- | --- | --- |
+| Regeneration II | 5 s | 20 s |
+| Absorption | I, 4 HP for up to 120 s | IV, 16 HP for up to 120 s |
+| Resistance I and Fire Resistance | None | 300 s each |
+
+[Regeneration II](https://minecraft.wiki/w/Regeneration) heals one HP per 25 ticks.
+[Absorption](https://minecraft.wiki/w/Absorption) is consumed first and does not refill
+from red-heart healing. At 18+ [food](https://minecraft.wiki/w/Hunger), normal healing
+can occur every 80 ticks. Full hunger with saturation permits faster recovery
+every 10 ticks. Server rules and plugins can change these outcomes.
+
+* Check actual HP gain in a safe gap. Wait at most 600 ms without progress
+  and two seconds total. Do not wait under pressure or ongoing damage.
+* Count at most four remaining absorption HP for combat decisions. Ignore
+  that allowance while burning without protection, poisoned or withered.
+  At four red HP or less keep emergency splash priority.
+* Prefer regular hotbar apples, preserve occupied offhands, avoid sprinting
+  while blind or at six food or less. Avoid spending enchanted apples solely
+  on hunger unless sprint is unavailable due to food.
+* A server-reported active hand after local completion pauses new actions.
+  Attempt release once if needed. A persistent mismatch remains visible
+  as waiting for hand release until cleared. Monitor pilot.vitals, recovery
+  and appleReason. No Grim settings or server checks are modified.
+
+Offline tests cover controlled inputs. Live packet timing and alert rates need
+a deployed round. The earlier snapshots did not record food or absorption.

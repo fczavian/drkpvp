@@ -141,6 +141,8 @@ export function arena(b, clock = () => performance.now()) {
       appleDone: -Infinity,
       retrySplash: 0,
       lastDamage: -Infinity,
+      gainedAt: -Infinity,
+      regenWait: null,
       splash: -Infinity,
       hurt: -Infinity,
       refill: 0,
@@ -184,7 +186,13 @@ export function arena(b, clock = () => performance.now()) {
     const isApple = (x) =>
       x?.name === "golden_apple" || x?.name === "enchanted_golden_apple"
     const offhand = b.inventory.slots[45]
-    const apple = slots.findIndex(isApple)
+    const regular = slots.findIndex((x) => x?.name === "golden_apple")
+    const apple = regular >= 0 ? regular : slots.findIndex(isApple)
+    const vitals = readVitals(b)
+    p.vitals = vitals
+    const { food, absorption, regenerating, draining, fastRegen } = vitals
+    if (b.health > f.lastHp) f.gainedAt = now
+    f.lastHp = b.health
     if (f.using) {
       const stack = f.offhand ? offhand : slots[f.useSlot]
       const spent =
@@ -197,6 +205,7 @@ export function arena(b, clock = () => performance.now()) {
         finishUse("switched")
       else if (now >= f.until && p.ticks - f.useTick >= 36) {
         b.deactivateItem()
+        f.releaseTick = p.ticks
         finishUse("timeout")
       }
     }
@@ -217,6 +226,23 @@ export function arena(b, clock = () => performance.now()) {
       f.useTick = p.ticks
       f.until = now + (kind === "apple" ? 2100 : 1800)
     }
+    // A stack change can arrive before the server clears the active hand.
+    // Don't chain attacks, swaps, or a second use into that transition.
+    if (!f.using && vitals.handBusy) {
+      b.clearControlStates()
+      b.jumpQueued = false
+      p.phase = "release"
+      p.motion = null
+      f.busySince ??= p.ticks
+      if (
+        p.ticks - f.busySince === 5 &&
+        p.ticks - (f.releaseTick ?? -Infinity) > 8
+      )
+        b.deactivateItem()
+      if (p.ticks - f.busySince > 40) p.phase = "waiting for hand release"
+      return
+    }
+    f.busySince = undefined
     if (f.using === "drink") return
     if (age < 5000) {
       // Stage once after buffs. Never replace a totem or another offhand item.
@@ -370,7 +396,11 @@ export function arena(b, clock = () => performance.now()) {
     // switch loses all eating progress and delays both forms of healing.
     const critical = b.health <= 4
     const pressured = dist < 3.5 && now - f.lastDamage < 1000
-    const needsPot = b.health <= (pressured ? 9 : 7)
+    // Instant health restores red hearts only. Never rely on an icon
+    // or predicted regeneration to survive critical damage.
+    const buffer = draining ? 0 : Math.min(4, absorption)
+    const effective = b.health + buffer
+    const needsPot = critical || effective <= (pressured || draining ? 9 : 7)
     // Double pot only after confirmed expenditure and a full feedback
     // window. A successful first heal cancels the follow-up.
     const followup =
@@ -396,6 +426,7 @@ export function arena(b, clock = () => performance.now()) {
     ) {
       b.deactivateItem()
       finishUse("emergency")
+      f.releaseTick = p.ticks
     }
     if (!f.using && emergency && !f.throwing)
       f.throwing = { slot: pot, deadline: now + 950 }
@@ -408,16 +439,41 @@ export function arena(b, clock = () => performance.now()) {
       p.splashCancelled++
     }
     // Eat earlier in a quiet gap, without overwriting active regeneration.
-    const regen = b.registry?.effectsByName?.Regeneration?.id
-    const regenerating = regen != null && self.effects?.[regen]
     const room = dist >= 4 && now - f.lastDamage >= 900
+    const safeMeal = room && dist >= 7 && !draining && food != null && food < 18
+    const meal = isApple(offhand) ? offhand : slots[apple]
+    const eatForFood = safeMeal && (food <= 6 || meal?.name === "golden_apple")
+    // Give saturation one short opportunity to heal. Only extend on
+    // observed HP gain, since servers can disable natural regeneration.
+    const canWait =
+      room && fastRegen && !draining && b.health >= 12 && b.health < 20
+    if (!canWait) f.regenWait = null
+    else f.regenWait ??= now
+    const recoveringFood =
+      canWait &&
+      (now - f.regenWait < 600 ||
+        (now - f.gainedAt < 600 && now - f.regenWait < 2000))
+    const needsApple = effective <= (room ? 16 : 14) && !recoveringFood
+    p.recovery = critical
+      ? "critical"
+      : needsPot
+        ? "urgent"
+        : eatForFood
+          ? "food"
+          : recoveringFood
+            ? "saturation"
+            : regenerating
+              ? "regeneration"
+              : absorption > 0
+                ? "absorption"
+                : "normal"
     if (
       !f.using &&
       !f.throwing &&
       !f.thrown &&
-      b.health <= (room ? 16 : 14) &&
+      (needsApple || eatForFood) &&
       (isApple(offhand) || apple >= 0) &&
-      (!regenerating || critical) &&
+      (!regenerating || critical || (safeMeal && food <= 6)) &&
       now - f.heal >= 4700 &&
       now - f.splash >= 700 &&
       !(needsPot && pot >= 0 && now - f.splash < 1800) &&
@@ -426,6 +482,7 @@ export function arena(b, clock = () => performance.now()) {
       f.heal = now
       p.heals++
       p.apples++
+      p.appleReason = eatForFood && !needsApple ? "food" : "health"
       p.appleHand = isApple(offhand) ? "off" : "main"
       use(apple, "apple")
     }
@@ -476,7 +533,11 @@ export function arena(b, clock = () => performance.now()) {
     const kite = f.trend > 0.075
     const untilStrike = f.lastStrike + (f.cadence ?? 0) - p.ticks
     const anticipate = f.intervals >= 2 && untilStrike >= 0 && untilStrike <= 4
-    const defend = !healing && dist < 3 && !kite && (rush || anticipate)
+    const exposed =
+      (draining || vitals.weak || now - f.lastDamage < 650) &&
+      effective <= (vitals.resistant ? 10 : 13)
+    const defend =
+      !healing && dist < 3 && !kite && (rush || anticipate || exposed)
     const unstable = p.ticks <= (f.unstableUntil ?? -1)
     p.strategy = defend ? "space" : kite ? "pursue" : "balanced"
     if (defend) p.defensiveTicks++
@@ -671,7 +732,7 @@ export function arena(b, clock = () => performance.now()) {
     // During repeated corrections let an outward airborne impulse
     // settle before driving forward. Always keep server velocity intact.
     const drift =
-      unstable &&
+      (unstable || now - f.lastDamage < 250) &&
       !grounded &&
       away > 0.1 &&
       p.ticks - (f.impulseTick ?? -Infinity) <= 3
@@ -700,7 +761,13 @@ export function arena(b, clock = () => performance.now()) {
     // Stop pressing movement into a collision while eating.
     if (f.using && self.isCollidedHorizontally) lateral = false
     const sprint =
-      forward && dist > 3.25 && p.ticks > (f.walkUntil ?? 0) && !recovering
+      forward &&
+      dist > 3.25 &&
+      p.ticks > (f.walkUntil ?? 0) &&
+      !recovering &&
+      (food == null || food > 6) &&
+      !vitals.blind &&
+      !self.isCollidedHorizontally
     const clearAbove = (point) =>
       [2, 3].every(
         (y) => b.blockAt(point.offset(0, y, 0))?.boundingBox === "empty",
@@ -809,6 +876,7 @@ export function arena(b, clock = () => performance.now()) {
       // critical throw for separation, or throw over a missing floor.
       if (
         f.throwing &&
+        f.releaseTick !== p.ticks &&
         aimedDown &&
         grounded &&
         !settling &&
@@ -940,6 +1008,43 @@ export function healingSplash(item) {
   if (item?.name !== "splash_potion") return false
   const data = item.componentMap?.get("potion_contents")?.data
   return [24, 25].includes(data?.potionId) && !data.customEffects?.length
+}
+
+function readVitals(b) {
+  const entity = b.entity
+  const active = (name) => {
+    const id = b.registry?.effectsByName?.[name]?.id
+    const effect = id == null ? null : entity.effects?.[id]
+    return !!effect && effect.duration !== 0
+  }
+  const keys = b.registry?.entitiesByName?.player?.metadataKeys
+  const index = keys?.indexOf("player_absorption")
+  const flags = keys?.indexOf("living_entity_flags")
+  const handBusy = flags >= 0 && !!(entity.metadata?.[flags] & 1)
+  const shield = index >= 0 ? entity.metadata?.[index] : null
+  const absorption = Number.isFinite(shield) && shield > 0 ? shield : 0
+  const food =
+    Number.isFinite(b.food) && b.food >= 0 && b.food <= 20 ? b.food : null
+  const saturation = Number.isFinite(b.foodSaturation)
+    ? Math.max(0, Math.min(food ?? 20, b.foodSaturation))
+    : null
+  const fireproof = active("FireResistance")
+  return {
+    food,
+    saturation,
+    absorption,
+    handBusy,
+    fastRegen: food === 20 && saturation > 0,
+    regenerating: active("Regeneration"),
+    resistant: active("Resistance"),
+    fireproof,
+    blind: active("Blindness"),
+    weak: active("Weakness"),
+    draining:
+      active("Poison") ||
+      active("Wither") ||
+      (!fireproof && !!(entity.metadata?.[0] & 1)),
+  }
 }
 
 function impaired(b) {

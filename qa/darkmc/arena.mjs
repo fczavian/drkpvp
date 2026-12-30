@@ -709,3 +709,99 @@ b.emit("death")
 console.log(
   "PASS rush reversal, learned strike spacing, round reset and correction recovery",
 )
+
+const metadataKeys = []
+metadataKeys[8] = "living_entity_flags"
+metadataKeys[17] = "player_absorption"
+b.registry = {
+  entitiesByName: { player: { metadataKeys } },
+  effectsByName: {
+    Regeneration: { id: 9 },
+    Blindness: { id: 14 },
+    FireResistance: { id: 11 },
+    Wither: { id: 19 },
+    Absorption: { id: 21 },
+  },
+}
+b.entity.metadata = {}
+b.entity.effects = {}
+b.food = 20
+b.foodSaturation = 5
+slots[41] = potion(25)
+slots[39] = { name: "golden_apple", count: 8 }
+opponent.position = point(0, 0, 5)
+b.health = 20
+round()
+ticks(110)
+b.health = 15
+ticks(10)
+assert.equal(b.pilot.recovery, "saturation")
+assert.equal(b.pilot.apples, 0)
+b.health = 16
+ticks(8)
+assert.equal(b.pilot.apples, 0)
+ticks(6)
+assert.equal(b.pilot.apples, 1)
+b.entity.metadata[8] = 1
+slots[39].count--
+ticks(2)
+assert.equal(b.pilot.phase, "release")
+assert.deepEqual(keys, {})
+b.entity.metadata[8] = 0
+ticks(1)
+assert.equal(b.pilot.phase, "chase")
+b.emit("death")
+
+b.health = 20
+b.food = 6
+opponent.position.z = 5
+round()
+ticks(110)
+assert.ok(!keys.sprint && !keys.jump)
+opponent.position.z = 9
+ticks(1)
+assert.equal(b.pilot.appleReason, "food")
+assert.ok(b.duelConsuming)
+b.emit("death")
+b.food = 20
+b.foodSaturation = 0
+b.entity.effects[14] = { duration: 80 }
+round()
+ticks(110)
+assert.ok(!keys.sprint && !keys.jump)
+delete b.entity.effects[14]
+ticks(1)
+assert.ok(keys.sprint)
+b.emit("death")
+
+opponent.position.z = 2.5
+b.entity.effects = { 9: { duration: 100 }, 21: { duration: 2400 } }
+b.entity.metadata[17] = 4
+round()
+ticks(110)
+b.health = 7
+ticks(6)
+assert.equal(b.pilot.splashes, 0)
+assert.equal(b.pilot.apples, 0)
+b.entity.metadata[17] = 0
+ticks(10)
+assert.equal(b.pilot.splashes, 1)
+b.emit("death")
+b.entity.metadata[17] = 16
+b.entity.metadata[0] = 1
+b.entity.effects[11] = { duration: 100 }
+b.health = 20
+round()
+ticks(110)
+assert.equal(b.pilot.vitals.draining, false)
+b.entity.effects[19] = { duration: 80 }
+ticks(1)
+assert.equal(b.pilot.vitals.draining, true)
+delete b.entity.effects[19]
+b.health = 4
+ticks(10)
+assert.equal(b.pilot.splashes, 1)
+b.emit("death")
+console.log(
+  "PASS saturation timeout, hand release, hunger, blindness, absorption depletion, fire resistance, wither and emergency override",
+)
