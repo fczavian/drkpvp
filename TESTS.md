@@ -63,3 +63,7 @@ This tested a forfeit only. Combat, full inventory contents, stats persistence, 
 ## DarkMC 1.3
 
 Before rollout one live play state call at zero requested delay took 3504 ms. A separate synthetic SDK run with four 120 ms menu transitions completed a five-step route in 588 ms inside the worker. These measure different things. Run bash qa/darkmc/smoke.sh for SDK routing, invalid input, authentication, discovery, cancellation, identity checks and simulated sword timing. A stationary simulated peer produced 20 iterations and two swing attempts over 1028 ms. Live speed, hits and navigation remain unverified.
+
+## 1.4
+
+bash qa/darkmc/smoke.sh passed on Node 24 including simulated server team announcements, countdown, pursuit, obstacle response, cooldown, cursor exclusion, apple selection, death, stop, result cleanup, SDK menu routing and HTTP authentication. Anonymous manifest matched the published digest. Real tick rate, hits, item consumption, obstacle navigation and additional manual controls still require live testing on the separate worker.

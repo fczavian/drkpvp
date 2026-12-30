@@ -64,3 +64,7 @@ Remote MCMCP login, NethPot queue, forfeit return and targeted Duels menu passed
 ## DarkMC 1.3
 
 Published [the worker](https://github.com/fczavian/drkpvp/actions/runs/52639130460) and verified the anonymous manifest. [Controls and migration](qa/darkmc/FAST.md). The Practice connection does not manage the separate worker. Worker rollout, schema refresh and real-game timing remain pending.
+
+## DarkMC 1.4
+
+Worker-side automatic 1v1 control and broader player controls published in [run 52641874627](https://github.com/fczavian/drkpvp/actions/runs/52641874627). See [upgrade and permissions](qa/darkmc/REALTIME.md). The previous worker returned PracticeQA1 to the lobby with a draw result and disconnected on request from the connector. 1.4 still requires worker deployment and live verification. No server permissions changed.
