@@ -67,3 +67,26 @@ integrated test runs Mineflayer physics with a simulated target and cursor.
 Check that item use ends on the player's own completion signal, retreat uses
 one direction, and an incoming impulse gets one simulation step without
 steering or jumping. Review Grim with normal checks enabled.
+
+## 1.7.3 rolling update
+
+Keep the existing 1.7 image tag. Verify status reports 1.7.3 after the
+worker pulls the image. The prior manifest was
+sha256:ad60f552e9153fbfa5dc003f0964213dc249f3d21632007c7460385ebf9f451a.
+
+The 1.7.2 round recorded 42 server hits in 42 swings, two observed apples
+consumed in nine attempts and 20 splash items spent over 1516 ticks.
+Grim logged three NoSlow and five Simulation lines. Compare multiple
+rounds with the same kit and server settings.
+
+- Compare applesFinished, appleInterruptions and lastApple against stack
+  changes. The controller finishes through ordinary damage. At four HP
+  or less it may interrupt before tick 22 for an available emergency splash.
+- Confirm a target closing distance triggers retreat and a recovered player
+  cancels a queued throw. Compare splashCancelled, splashSpent and the last
+  six splashHistory entries. The peak records observed HP over 650 ms,
+  including any regeneration and incoming damage. It cannot attribute healing
+  exclusively to a potion or tell how much the opponent received.
+- Check sword cooldown, unscaled velocity and any forced movement during
+  use. The local integrated test simulates 32 retreat ticks and a stack
+  decrement. Only a live result verifies server hit count and survival.

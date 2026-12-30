@@ -9,10 +9,26 @@ export function arena(b, clock = () => performance.now()) {
     if (["ender_pearl", "minecraft:ender_pearl"].includes(cooldownGroup))
       pearlReady = clock() + cooldownTicks * 50
   })
+  function finishUse(result) {
+    const f = fight
+    if (!f?.using) return
+    if (f.using === "apple") {
+      if (result === "complete") {
+        b.pilot.applesFinished++
+        f.appleDone = clock()
+      } else {
+        b.pilot.appleInterruptions++
+        // Retry once the emergency or failed use has settled.
+        f.heal = clock() - 3700
+      }
+      b.pilot.lastApple = result
+    }
+    f.using = false
+    b.duelConsuming = false
+  }
   b._client?.on("entity_status", ({ entityId, entityStatus }) => {
     if (entityStatus === 9 && entityId === b.entity?.id && fight?.using) {
-      fight.using = false
-      b.duelConsuming = false
+      finishUse("complete")
     }
   })
   b.on("duelImpulse", () => {
@@ -84,6 +100,10 @@ export function arena(b, clock = () => performance.now()) {
       splashSpent: 0,
       splashes: 0,
       apples: 0,
+      applesFinished: 0,
+      appleInterruptions: 0,
+      splashCancelled: 0,
+      splashHistory: [],
       hurtEvents: 0,
       corrections: 0,
       incoming: 0,
@@ -97,6 +117,9 @@ export function arena(b, clock = () => performance.now()) {
       pearl: -Infinity,
       critUntil: 0,
       heal: -Infinity,
+      appleDone: -Infinity,
+      retrySplash: 0,
+      lastDamage: -Infinity,
       splash: -Infinity,
       hurt: -Infinity,
       refill: 0,
@@ -137,16 +160,20 @@ export function arena(b, clock = () => performance.now()) {
       p.pearlsSpent++
       f.pearlCount = 0
     }
-    if (
-      f.using &&
-      (now >= f.until ||
-        b.quickBarSlot !== f.useSlot ||
-        slots[f.useSlot]?.name !== f.useName ||
-        slots[f.useSlot]?.count < f.useCount)
-    ) {
-      if (now >= f.until && b.quickBarSlot === f.useSlot) b.deactivateItem()
-      f.using = false
-      b.duelConsuming = false
+    if (f.using) {
+      const stack = slots[f.useSlot]
+      const spent =
+        stack?.name === f.useName
+          ? stack.count < f.useCount
+          : (!stack && f.useCount === 1) ||
+            (f.using === "drink" && stack?.name === "glass_bottle")
+      if (spent) finishUse("complete")
+      else if (b.quickBarSlot !== f.useSlot || stack?.name !== f.useName)
+        finishUse("switched")
+      else if (now >= f.until && p.ticks - f.useTick >= 36) {
+        b.deactivateItem()
+        finishUse("timeout")
+      }
     }
     function use(i, kind = "drink") {
       b.setControlState("sprint", false)
@@ -157,7 +184,8 @@ export function arena(b, clock = () => performance.now()) {
       b.duelConsuming = true
       b.activateItem()
       f.using = kind
-      f.until = now + 1800
+      f.useTick = p.ticks
+      f.until = now + (kind === "apple" ? 2100 : 1800)
     }
     if (f.using === "drink") return
     if (age < 5000) {
@@ -222,6 +250,11 @@ export function arena(b, clock = () => performance.now()) {
     // A spare regular potion can move into the vacated inventory slot.
     // Never drop items or displace equipped gear, weapons, food or totems.
     const pot = slots.findIndex(healingSplash)
+    if (f.outcome) {
+      const sample = f.outcome
+      sample.peak = Math.max(sample.peak, +b.health.toFixed(2))
+      if (now - f.splash >= 650) f.outcome = null
+    }
     if (f.thrown) {
       if (!healingSplash(slots[f.thrown.slot])) {
         p.splashSpent++
@@ -276,30 +309,53 @@ export function arena(b, clock = () => performance.now()) {
     f.refillStopped = false
     if (f.pending && now < f.refill) return
     if (pot >= 0) p.refillState = "ready"
+    // Keep a golden apple in hand through normal damage. A last-second
+    // switch loses all eating progress and delays both forms of healing.
+    const critical = b.health <= 4
+    const pressured = dist < 3.5 && now - f.lastDamage < 1000
+    const needsPot = b.health <= (pressured ? 8 : 7)
     const emergency =
-      b.health <= 10 && pot >= 0 && !f.pending && now - f.splash >= 1100
-    if (emergency && f.using === "apple" && f.until - now > 600) {
+      needsPot &&
+      pot >= 0 &&
+      !f.pending &&
+      !f.thrown &&
+      now >= f.retrySplash &&
+      now - f.splash >= (critical ? 1050 : 1800) &&
+      (critical || now - f.appleDone >= 800)
+    if (
+      emergency &&
+      critical &&
+      f.using === "apple" &&
+      p.ticks - f.useTick < 22 &&
+      self.onGround
+    ) {
       b.deactivateItem()
-      f.using = false
-      b.duelConsuming = false
+      finishUse("emergency")
     }
-    if (!f.using && emergency && !f.throwing) {
-      f.throwing = { slot: pot, deadline: now + 850 }
-    }
+    if (!f.using && emergency && !f.throwing)
+      f.throwing = { slot: pot, deadline: now + 950 }
     if (
       f.throwing &&
-      (pot !== f.throwing.slot || b.health > 12 || now > f.throwing.deadline)
+      (pot !== f.throwing.slot || !needsPot || now > f.throwing.deadline)
     ) {
       f.throwing = null
-      f.splash = now
+      f.retrySplash = now + 300
+      p.splashCancelled++
     }
+    // Eat earlier in a quiet gap, without overwriting active regeneration.
+    const regen = b.registry?.effectsByName?.Regeneration?.id
+    const regenerating = regen != null && self.effects?.[regen]
+    const room = dist >= 4 && now - f.lastDamage >= 900
     if (
       !f.using &&
       !f.throwing &&
-      b.health <= 14 &&
+      !f.thrown &&
+      b.health <= (room ? 16 : 14) &&
       apple >= 0 &&
+      (!regenerating || critical) &&
       now - f.heal >= 4700 &&
       now - f.splash >= 700 &&
+      !(needsPot && pot >= 0 && now - f.splash < 1800) &&
       !(f.pending && b.health <= 10)
     ) {
       f.heal = now
@@ -320,7 +376,11 @@ export function arena(b, clock = () => performance.now()) {
       ? Math.hypot(e.position.x - f.targetPos.x, e.position.z - f.targetPos.z)
       : 0
     const lead =
-      dist < 4 && horizontalSpeed > 0 && horizontalSpeed < 0.45 && !f.throwing
+      !healing &&
+      dist < 4 &&
+      horizontalSpeed > 0 &&
+      horizontalSpeed < 0.45 &&
+      !f.throwing
         ? Math.min(0.65, 0.12 / horizontalSpeed)
         : 0
     const aimX = lead ? dx + lead * (e.position.x - f.targetPos.x) : dx
@@ -357,7 +417,8 @@ export function arena(b, clock = () => performance.now()) {
         : Math.atan2(e.position.y + 1.25 - pos.y - 1.62, horizontal))
     // Ease into the target, settling small residual errors in one tick.
     const clamp = (x) =>
-      Math.sign(x) * Math.min(Math.abs(x), 0.48, 0.07 + Math.abs(x) * 0.62)
+      Math.sign(x) *
+      Math.min(Math.abs(x), f.using ? 0.16 : 0.48, 0.07 + Math.abs(x) * 0.62)
     // Before simulation, the current pose is the last published one. Require the existing
     // rotation to intersect the target before sending an attack.
     // A correction invalidates the previous viewpoint. Let the normal
@@ -438,6 +499,7 @@ export function arena(b, clock = () => performance.now()) {
       grounded &&
       aligned &&
       retreat &&
+      !(f.using && self.isCollidedHorizontally) &&
       away < 0.1 &&
       terrain(self.yaw + Math.PI) === 1
     if (!recovering && now >= (f.turn ?? 0)) {
@@ -478,6 +540,8 @@ export function arena(b, clock = () => performance.now()) {
     // Keep a single retreat direction during use. Prefer backing away
     // unless the floor behind us is unsafe, then take the clear side.
     if (f.using && back) lateral = false
+    // Stop pressing movement into a collision while eating.
+    if (f.using && self.isCollidedHorizontally) lateral = false
     const sprint =
       forward && dist > 3.25 && p.ticks > (f.walkUntil ?? 0) && !recovering
     const clearAbove = (point) =>
@@ -580,7 +644,27 @@ export function arena(b, clock = () => performance.now()) {
     b.setControlState("right", lateral && side === -1)
     if (healing) {
       p.phase = f.throwing ? "splash" : f.using ? "apple" : "retreat"
-      if (f.throwing && aimedDown && grounded && !settling && pot >= 0) {
+      // Allow a short retreat to reduce shared healing. Never delay a
+      // critical throw for separation, or throw over a missing floor.
+      if (
+        f.throwing &&
+        aimedDown &&
+        grounded &&
+        !settling &&
+        pot >= 0 &&
+        (critical || dist >= 2.35 || f.throwing.deadline - now <= 600) &&
+        b.blockAt(pos.offset(0, -0.1, 0))?.boundingBox === "block" &&
+        !self.isInWater &&
+        !self.isInLava
+      ) {
+        f.outcome = {
+          tick: p.ticks,
+          hp: +b.health.toFixed(2),
+          peak: +b.health.toFixed(2),
+          range: p.range,
+        }
+        p.splashHistory.push(f.outcome)
+        if (p.splashHistory.length > 6) p.splashHistory.shift()
         f.thrown = { slot: pot }
         b.setQuickBarSlot(pot)
         b.activateItem()
@@ -626,6 +710,7 @@ export function arena(b, clock = () => performance.now()) {
     const p = b.pilot
     if (target === b.entity) {
       p.incoming++
+      fight.lastDamage = clock()
       const record = { tick: p.ticks, ticks: 0, rise: 0, horizontal: 0 }
       p.impacts.push(record)
       if (p.impacts.length > 6) p.impacts.shift()

@@ -215,7 +215,7 @@ b.clickWindow = async (src, dest, mode) => {
   ;[slots[src], slots[36 + dest]] = [slots[36 + dest], slots[src]]
 }
 b.health = 18
-ticks(28)
+ticks(36)
 await Promise.resolve()
 await Promise.resolve()
 assert.deepEqual(swaps, [[10, 5, 2]])
@@ -225,7 +225,7 @@ b.entity.onGround = false
 ticks(6)
 assert.equal(b.pilot.splashes, 0)
 b.entity.onGround = true
-ticks(1)
+ticks(2)
 assert.equal(b.pilot.splashes, 1)
 assert.equal(used.at(-1), 5)
 assert.ok(b.entity.pitch < -1.42 && keys.back)
@@ -269,7 +269,7 @@ slots[41] = potion(24)
 b.health = 13
 ticks(1)
 assert.equal(b.pilot.phase, "apple")
-b.health = 6
+b.health = 4
 ticks(1)
 assert.equal(b.pilot.phase, "splash")
 b.autoDuel(false)
@@ -319,7 +319,7 @@ ticks(5)
 assert.equal(b.pilot.impacts.at(-1).corrected, true)
 assert.equal(b.pilot.impacts.at(-1).ticks, 5)
 b.health = 6
-ticks(7)
+ticks(8)
 assert.equal(b.pilot.splashes, 1)
 assert.equal(used.at(-1), refillSlot)
 slots[36 + refillSlot] = null
@@ -401,6 +401,8 @@ b.blockAt = openFloor
 b.health = 15
 ticks(5)
 assert.equal(b.pilot.pearls, 0)
+assert.equal(b.pilot.phase, "apple")
+b._client.emit("entity_status", { entityId: 1, entityStatus: 9 })
 b.health = 20
 ticks(6)
 assert.equal(b.pilot.pearls, 1)
@@ -410,6 +412,9 @@ ticks(40)
 assert.equal(b.pilot.pearlsSpent, 1)
 assert.equal(b.pilot.pearls, 1)
 assert.equal(b.quickBarSlot, 0)
+b.blockAt = floor
+ticks(55)
+b.blockAt = openFloor
 opponent.position = point(0, 0, 2.25)
 ticks(3)
 assert.equal(b.pilot.swings, 1)
@@ -447,4 +452,65 @@ assert.ok(!b.duelConsuming)
 b.emit("death")
 console.log(
   "PASS pearl safety, server cooldown, run jumps, falling strike, impulse coast and item completion",
+)
+
+// Replay the 1.7.2 failure: dropping through ten HP while eating used
+// to discard the apple progress immediately, even near completion.
+b.health = 20
+opponent.position = point(0, 0, 2.2)
+slots[39].count = 8
+slots[41] = potion(25)
+round()
+ticks(110)
+b.health = 13
+ticks(1)
+const priorSwings = b.pilot.swings
+b.health = 9
+ticks(22)
+b.health = 4
+ticks(9)
+assert.equal(b.pilot.phase, "apple")
+assert.equal(b.pilot.swings, priorSwings)
+assert.equal(b.pilot.splashes, 0)
+slots[39].count--
+b.health = 12
+ticks(1)
+b._client.emit("entity_status", { entityId: 1, entityStatus: 9 })
+assert.equal(b.pilot.applesFinished, 1)
+assert.equal(b.pilot.appleInterruptions, 0)
+assert.equal(b.duelConsuming, false)
+ticks(16)
+b.health = 6
+ticks(2)
+assert.equal(b.pilot.phase, "splash")
+b.health = 13
+ticks(1)
+assert.equal(b.pilot.splashCancelled, 1)
+assert.equal(b.pilot.splashes, 0)
+ticks(8)
+b.health = 6
+ticks(10)
+assert.equal(b.pilot.splashes, 1)
+slots[41] = null
+b.health = 16
+ticks(1)
+assert.equal(b.pilot.splashHistory[0].peak, 16)
+slots[41] = potion(25)
+b.health = 6
+ticks(23)
+assert.equal(b.pilot.splashes, 1)
+b.health = 20
+ticks(50)
+b.health = 13
+ticks(1)
+assert.ok(b.duelConsuming)
+b.health = 4
+ticks(1)
+assert.equal(b.pilot.lastApple, "emergency")
+assert.equal(b.pilot.appleInterruptions, 1)
+assert.equal(b.pilot.phase, "splash")
+b.emit("death")
+assert.equal(b.duelConsuming, false)
+console.log(
+  "PASS apple commitment, emergency exit, splash cancellation, feedback and reserve pacing",
 )

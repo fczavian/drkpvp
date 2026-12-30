@@ -175,6 +175,38 @@ assert.equal(bot.pilot.impulses, 1)
 console.log(
   "PASS integrated jump, descending sword attempt, and unscaled server impulse",
 )
+bot.entity.onGround = true
+bot.entity.velocity.set(0, -0.0784, 0)
+bot.entity.position.set(0, 64, 0)
+bot.entity.yaw = 0
+bot.inventory.slots[39] = { name: "golden_apple", count: 5 }
+bot.setQuickBarSlot = (i) => {
+  bot.quickBarSlot = i
+}
+bot.activateItem = () => {}
+bot.deactivateItem = () => {}
+bot.health = 13
+bot.setControlState("sprint", true)
+bot.setControlState("jump", true)
+const n = strikes.length
+for (let i = 0; i < 32; i++) {
+  if (i === 12) bot.health = 9
+  integrate()
+  assert.equal(bot.duelConsuming, true)
+  assert.ok(!bot.controlState.sprint && !bot.controlState.jump)
+  assert.equal(bot.entity.position.y, 64)
+}
+assert.ok(bot.entity.position.z > 0.8 && bot.entity.position.z < 1.5)
+assert.equal(strikes.length, n)
+bot.inventory.slots[39].count--
+bot.health = 17
+integrate()
+assert.equal(bot.pilot.applesFinished, 1)
+assert.equal(bot.quickBarSlot, 0)
+assert.ok(!bot.duelConsuming)
+console.log(
+  "PASS 32 integrated retreat ticks, no stale sprint/jump and one completed apple",
+)
 bot.emit("end")
 console.log(
   "PASS real Mineflayer velocity, teleport deltas, input transitions and release",

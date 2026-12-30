@@ -76,6 +76,12 @@ export function syncPhysics(bot) {
   const simulate = physics.simulatePlayer
   physics.simulatePlayer = (state, world) => {
     bot.emit("duelInput")
+    // A held use must not inherit sprint or a queued jump from pursuit.
+    if (bot.duelConsuming) {
+      bot.setControlState("sprint", false)
+      bot.setControlState("jump", false)
+      bot.jumpQueued = false
+    }
     reportKeys()
     state.yaw = bot.entity.yaw
     state.pitch = bot.entity.pitch
