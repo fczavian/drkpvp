@@ -7,5 +7,5 @@ unset DOCKER_AUTH_CONFIG
 image=ghcr.io/fczavian/darkmc-testing:1.7
 docker manifest inspect "$image" > "$config/manifest"
 digest=$(docker buildx imagetools inspect "$image" | awk '$1=="Digest:" {print $2;exit}')
-[ "$digest" = sha256:9d5ade046f540551584ae680ee8222cf33425893b9cd9aa17206aec7c4e12a1c ] || { echo "Unexpected or unavailable digest $digest" >&2; exit 1; }
+[ "$digest" = sha256:e6fe839b7f0930127edc561fe7cb01361012e7f9510c6ec219f95d77aa167151 ] || { echo "Unexpected or unavailable digest $digest" >&2; exit 1; }
 echo "Anonymous manifest verified $digest"
