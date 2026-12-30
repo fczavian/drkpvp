@@ -90,3 +90,15 @@ rounds with the same kit and server settings.
 - Check sword cooldown, unscaled velocity and any forced movement during
   use. The local integrated test simulates 32 retreat ticks and a stack
   decrement. Only a live result verifies server hit count and survival.
+
+### 1.7.4 offhand healing
+
+At 01:39–01:41 and 02:15–02:17 in the supplied montage, the player eats
+with the sword still visible in the main hand. The clips show spacing
+changes during use but cannot confirm server hit counts or potion efficiency.
+
+After countdown buffs, try one number-key swap into an empty offhand.
+Keep any occupied offhand intact and fall back to hotbar food. Track the
+consumed stack in the correct hand. Keeping the sword equipped avoids
+an extra 640 ms re-equip delay. Eating still blocks attacks, and normal
+cooldown, cursor, range and correction checks apply after completion.

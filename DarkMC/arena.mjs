@@ -160,8 +160,12 @@ export function arena(b, clock = () => performance.now()) {
       p.pearlsSpent++
       f.pearlCount = 0
     }
+    const isApple = (x) =>
+      x?.name === "golden_apple" || x?.name === "enchanted_golden_apple"
+    const offhand = b.inventory.slots[45]
+    const apple = slots.findIndex(isApple)
     if (f.using) {
-      const stack = slots[f.useSlot]
+      const stack = f.offhand ? offhand : slots[f.useSlot]
       const spent =
         stack?.name === f.useName
           ? stack.count < f.useCount
@@ -177,18 +181,38 @@ export function arena(b, clock = () => performance.now()) {
     }
     function use(i, kind = "drink") {
       b.setControlState("sprint", false)
-      b.setQuickBarSlot(i)
-      f.useSlot = i
-      f.useName = slots[i].name
-      f.useCount = slots[i].count
+      f.offhand = kind === "apple" && isApple(offhand)
+      f.useSlot = f.offhand ? sword : i
+      const item = f.offhand ? offhand : slots[i]
+      if (b.quickBarSlot !== f.useSlot) {
+        b.setQuickBarSlot(f.useSlot)
+        if (f.offhand) f.ready = now + 640
+      }
+      f.useName = item.name
+      f.useCount = item.count
       b.duelConsuming = true
-      b.activateItem()
+      b.activateItem(f.offhand)
       f.using = kind
       f.useTick = p.ticks
       f.until = now + (kind === "apple" ? 2100 : 1800)
     }
     if (f.using === "drink") return
     if (age < 5000) {
+      // Stage once after buffs. Never replace a totem or another offhand item.
+      if (
+        age >= 4000 &&
+        age < 4700 &&
+        !f.staged &&
+        apple >= 0 &&
+        b.inventory.slots.length === 46 &&
+        !offhand &&
+        !b.inventory.selectedItem
+      ) {
+        f.staged = true
+        b.clickWindow(45, apple, 2).catch(() => {
+          if (fight === f) p.stageFailed = true
+        })
+      }
       const drink = slots.findLastIndex(
         (x, i) => x?.name === "potion" && !f.tries.has(i),
       )
@@ -243,9 +267,6 @@ export function arena(b, clock = () => performance.now()) {
       p.phase = "knockback"
       return
     }
-    const apple = slots.findIndex(
-      (x) => x?.name === "golden_apple" || x?.name === "enchanted_golden_apple",
-    )
     // A number-key swap is one transaction and leaves the cursor empty.
     // A spare regular potion can move into the vacated inventory slot.
     // Never drop items or displace equipped gear, weapons, food or totems.
@@ -351,7 +372,7 @@ export function arena(b, clock = () => performance.now()) {
       !f.throwing &&
       !f.thrown &&
       b.health <= (room ? 16 : 14) &&
-      apple >= 0 &&
+      (isApple(offhand) || apple >= 0) &&
       (!regenerating || critical) &&
       now - f.heal >= 4700 &&
       now - f.splash >= 700 &&
@@ -361,6 +382,7 @@ export function arena(b, clock = () => performance.now()) {
       f.heal = now
       p.heals++
       p.apples++
+      p.appleHand = isApple(offhand) ? "off" : "main"
       use(apple, "apple")
     }
     const healing = !!(f.using || f.throwing || now - f.splash < 250)

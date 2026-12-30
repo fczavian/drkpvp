@@ -514,3 +514,40 @@ assert.equal(b.duelConsuming, false)
 console.log(
   "PASS apple commitment, emergency exit, splash cancellation, feedback and reserve pacing",
 )
+
+b.health = 20
+slots[45] = null
+slots[41] = potion(25)
+const hands = []
+b.activateItem = (off) => hands.push(off)
+round()
+ticks(110)
+assert.deepEqual(swaps.at(-1), [45, 3, 2])
+assert.equal(slots[45].name, "golden_apple")
+b.health = 13
+ticks(32)
+assert.equal(hands.at(-1), true)
+assert.equal(b.quickBarSlot, 0)
+assert.ok(b.duelConsuming)
+const heldSwings = swings
+slots[45].count--
+b.health = 19
+ticks(1)
+assert.equal(b.pilot.applesFinished, 1)
+assert.equal(swings, heldSwings + 1)
+b.emit("death")
+slots[39] = slots[45]
+slots[45] = { name: "totem_of_undying" }
+const beforeStage = swaps.length
+round()
+ticks(110)
+b.health = 13
+ticks(1)
+assert.equal(swaps.length, beforeStage)
+assert.equal(hands.at(-1), false)
+assert.equal(b.quickBarSlot, 3)
+assert.equal(slots[45].name, "totem_of_undying")
+b.emit("death")
+console.log(
+  "PASS offhand apple, immediate eligible counterattack and protected totem",
+)
