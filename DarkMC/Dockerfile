@@ -7,7 +7,7 @@ RUN --mount=type=secret,id=ca,target=/tmp/ca.pem if [ -f /tmp/ca.pem ]; then exp
 WORKDIR /opt/darkmc
 COPY package*.json ./
 RUN --mount=type=secret,id=ca,target=/tmp/ca.pem if [ -f /tmp/ca.pem ]; then export NODE_EXTRA_CA_CERTS=/tmp/ca.pem; fi; npm ci --omit=dev --ignore-scripts --no-audit --no-fund
-COPY --chmod=0644 remote.mjs fast.mjs arena.mjs tools.mjs viewer.mjs launch.py start.sh PracticeCapture.jar ./
+COPY --chmod=0644 remote.mjs fast.mjs sync.mjs arena.mjs tools.mjs viewer.mjs launch.py start.sh PracticeCapture.jar ./
 RUN mkdir -p /home/container && chown node:node /home/container && chmod 755 start.sh && chmod 644 package*.json
 WORKDIR /home/container
 USER node

@@ -53,6 +53,9 @@ export function arena(b, clock = () => performance.now()) {
       swings: 0,
       heals: 0,
       recoveries: 0,
+      pausedAttacks: 0,
+      refillAttempts: 0,
+      splashSpent: 0,
       splashes: 0,
       apples: 0,
       hurtEvents: 0,
@@ -144,7 +147,7 @@ export function arena(b, clock = () => performance.now()) {
     if (dist > 80 || !Number.isFinite(dist)) return end("out of arena")
     p.range = +dist.toFixed(2)
     // Net motion over the next five physics ticks includes player input.
-    // A correction or a second hit interrupts the measurement.
+    // Flag samples spanning a correction. A new hit starts a new window.
     if (f.impact) {
       const { record, start } = f.impact
       record.ticks = p.ticks - record.tick
@@ -158,8 +161,18 @@ export function arena(b, clock = () => performance.now()) {
       (x) => x?.name === "golden_apple" || x?.name === "enchanted_golden_apple",
     )
     // A number-key swap is one transaction and leaves the cursor empty.
-    // Never displace gear, food or unconsumed buffs.
+    // A spare regular potion can move into the vacated inventory slot.
+    // Never drop items or displace equipped gear, weapons, food or totems.
     const pot = slots.findIndex(healingSplash)
+    if (f.thrown) {
+      if (!healingSplash(slots[f.thrown.slot])) {
+        p.splashSpent++
+        f.thrown = null
+      } else if (now - f.splash > 1000) {
+        p.splashUnconfirmed = true
+        f.thrown = null
+      }
+    }
     if (
       pot < 0 &&
       !f.using &&
@@ -168,11 +181,18 @@ export function arena(b, clock = () => performance.now()) {
       !b.inventory.selectedItem &&
       now - f.splash > 350
     ) {
-      const dest = slots.findIndex((x) => !x || x.name === "glass_bottle")
+      let dest = slots.findIndex((x) => !x || x.name === "glass_bottle")
+      if (dest < 0)
+        dest = slots.findLastIndex(
+          (x, i) => x?.name === "potion" && i !== b.quickBarSlot,
+        )
       const src = b.inventory.slots.findIndex(
         (x, i) => i >= 9 && i < 36 && healingSplash(x),
       )
+      p.refillState =
+        src < 0 ? "no healing reserve" : dest < 0 ? "no safe slot" : "swapping"
       if (dest >= 0 && src >= 0) {
+        p.refillAttempts++
         f.pending = true
         f.refill = now + 1000
         b.clickWindow(src, dest, 2)
@@ -184,7 +204,9 @@ export function arena(b, clock = () => performance.now()) {
           })
       }
     }
-    const emergency = b.health <= 10 && pot >= 0 && now - f.splash >= 1100
+    if (pot >= 0) p.refillState = "ready"
+    const emergency =
+      b.health <= 10 && pot >= 0 && !f.pending && now - f.splash >= 1100
     if (emergency && f.using === "apple" && f.until - now > 600) {
       b.deactivateItem()
       f.using = false
@@ -230,6 +252,9 @@ export function arena(b, clock = () => performance.now()) {
       Math.sign(x) * Math.min(Math.abs(x), 0.48, 0.07 + Math.abs(x) * 0.62)
     // physicsTick precedes the movement update. Require the existing
     // rotation to intersect the target before sending an attack.
+    // A correction invalidates the previous viewpoint. Let the normal
+    // movement update publish the new pose before acting on that ray.
+    const settling = p.ticks <= (f.resyncUntil ?? -1)
     const inSight =
       !healing &&
       now >= f.ready &&
@@ -238,6 +263,7 @@ export function arena(b, clock = () => performance.now()) {
       dist <= 3 &&
       Math.abs(delta) < 0.24 &&
       b.entityAtCursor(3) === e
+    if (inSight && settling) p.pausedAttacks++
     const aimedDown = self.pitch < -1.42
     b.look(
       self.yaw + clamp(delta),
@@ -250,12 +276,12 @@ export function arena(b, clock = () => performance.now()) {
     p.grounded = grounded
     p.yawError = +delta.toFixed(3)
     // Airborne displacement isn't evidence of a blocked ground path.
-    if (healing || !grounded || dist <= 3 || Math.abs(delta) >= 0.55) {
+    if (healing || dist <= 3 || Math.abs(delta) >= 0.55) {
       f.prev = undefined
       f.avoid = 0
       f.check = now + 550
-    } else if (now >= f.check) {
-      if (f.prev && pos.distanceTo(f.prev) < 0.42) {
+    } else if (grounded && now >= f.check) {
+      if (f.prev && Math.hypot(pos.x - f.prev.x, pos.z - f.prev.z) < 0.42) {
         f.side *= -1
         f.avoid = now + 250
         p.recoveries++
@@ -332,13 +358,17 @@ export function arena(b, clock = () => performance.now()) {
       front: grounded ? front : null,
     }
     b.setControlState("forward", forward)
-    b.setControlState("sprint", forward && dist > 3)
+    b.setControlState(
+      "sprint",
+      forward && dist > 3 && p.ticks > (f.walkUntil ?? 0) && !recovering,
+    )
     b.setControlState("jump", forward && front === 2 && !!self.onGround)
     b.setControlState("left", lateral && side === 1)
     b.setControlState("right", lateral && side === -1)
     if (healing) {
       p.phase = f.throwing ? "splash" : f.using ? "apple" : "retreat"
-      if (f.throwing && aimedDown && grounded && aligned && pot >= 0) {
+      if (f.throwing && aimedDown && grounded && !settling && pot >= 0) {
+        f.thrown = { slot: pot }
         b.setQuickBarSlot(pot)
         b.activateItem()
         f.throwing = null
@@ -349,7 +379,7 @@ export function arena(b, clock = () => performance.now()) {
       return
     }
     p.phase = dist <= 3 ? "melee" : "chase"
-    if (inSight) {
+    if (inSight && !settling) {
       b.attack(e)
       p.swings++
       f.hit = now
@@ -365,9 +395,11 @@ export function arena(b, clock = () => performance.now()) {
   b.on("forcedMove", () => {
     if (fight && clock() - fight.start > 5000) {
       b.pilot.corrections++
-      fight.impact = null
-      fight.prev = undefined
-      fight.avoid = 0
+      fight.resyncUntil = b.pilot.ticks + 1
+      fight.walkUntil = b.pilot.ticks + 8
+      if (fight.impact) fight.impact.record.corrected = true
+      // Keep the progress baseline across small corrections. Clearing
+      // it on each forcedMove used to suppress every stuck check.
     }
   })
   b.on("entityHurt", (target, source) => {

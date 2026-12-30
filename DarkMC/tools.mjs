@@ -1,3 +1,4 @@
+import { syncPhysics } from "./sync.mjs"
 import { arena } from "./arena.mjs"
 import { exclusive, stop, ready, route, spar, peer } from "./fast.mjs"
 import chat from "prismarine-chat"
@@ -17,7 +18,7 @@ export function shutdown() {
   for (const b of bots.values()) b.quit()
 }
 export function makeServer() {
-  const server = new McpServer({ name: "practice", version: "1.6.0" })
+  const server = new McpServer({ name: "practice", version: "1.7.0" })
   function tool(name, inputSchema, fn) {
     server.registerTool(name, { inputSchema }, async (args) => {
       const result = await fn(args)
@@ -76,6 +77,7 @@ export function makeServer() {
     bots.set(bot, b)
     b.log = []
     arena(b)
+    b.loadPlugin(syncPhysics)
     b.on("messagestr", (m) => {
       b.log.push(m.slice(0, 250))
       if (b.log.length > 10) b.log.shift()
@@ -446,7 +448,7 @@ export function makeServer() {
     bots: [...bots.keys()],
     fabric: process.env.FABRIC_ENABLED === "1",
     version: "1.21.11",
-    worker: "1.6.0",
+    worker: "1.7.0",
   }))
   return server
 }

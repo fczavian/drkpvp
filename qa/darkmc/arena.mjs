@@ -277,3 +277,54 @@ assert.equal(b.pilot.splashes, 1)
 console.log(
   "PASS spacing, moving apples, unsafe retreat, refill, splash, attack gates, impulse and stop",
 )
+
+// Reproduce 1.6: all three drinks remain in the bar after countdown,
+// and corrections arrive faster than the old 550 ms progress check.
+b.autoDuel(true)
+b.health = 20
+slots[41] = { name: "potion" }
+slots[10] = potion(25)
+swaps = []
+opponent.position = point(0, 0, 12)
+round()
+ticks(105)
+await Promise.resolve()
+await Promise.resolve()
+assert.equal(swaps.length, 1)
+assert.equal(slots[10].name, "potion")
+const refillSlot = swaps[0][1]
+assert.equal(slots[36 + refillSlot].name, "splash_potion")
+assert.equal(slots[44].name, "totem_of_undying")
+let sideSteps = 0,
+  driving = 0
+for (let i = 0; i < 60; i++) {
+  if (i % 4 === 0) b.emit("forcedMove")
+  ticks(1)
+  if (keys.left || keys.right) sideSteps++
+  if (keys.forward) driving++
+}
+assert.ok(sideSteps > 0 && driving >= 35 && b.pilot.recoveries > 0)
+opponent.position = point(0, 0, 2.4)
+b.emit("forcedMove")
+ticks(1)
+assert.equal(b.pilot.swings, 0)
+assert.equal(b.pilot.pausedAttacks, 1)
+ticks(1)
+assert.equal(b.pilot.swings, 1)
+b.emit("entityHurt", b.entity, opponent)
+b.emit("forcedMove")
+ticks(5)
+assert.equal(b.pilot.impacts.at(-1).corrected, true)
+assert.equal(b.pilot.impacts.at(-1).ticks, 5)
+b.health = 6
+ticks(7)
+assert.equal(b.pilot.splashes, 1)
+assert.equal(used.at(-1), refillSlot)
+slots[36 + refillSlot] = null
+ticks(1)
+assert.equal(b.pilot.splashSpent, 1)
+msg("Defeat • 1 hits")
+assert.deepEqual(keys, {})
+console.log(
+  "PASS full bar rescue, correction storm, aim reset, impact tracking and splash use",
+)

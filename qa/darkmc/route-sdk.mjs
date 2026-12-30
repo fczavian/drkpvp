@@ -12,6 +12,12 @@ mf.createBot = ({ username }) => {
   slots[36] = { name: "iron_sword", count: 1 }
   const b = Object.assign(new EventEmitter(), {
     username,
+    version: "1.21.11",
+    _client: new EventEmitter(),
+    loadPlugin(plugin) {
+      plugin(this)
+      assert.equal(this._client.listenerCount("entity_velocity"), 1)
+    },
     inventory: { slots },
     health: 20,
     entity: {

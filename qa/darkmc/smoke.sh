@@ -9,7 +9,7 @@ cleanup() {
 }
 trap cleanup EXIT
 cp *.mjs package*.json make-egg.py "$tmp/"
-cp ../qa/darkmc/potions.mjs ../qa/darkmc/route-sdk.mjs "$tmp/"
+cp ../qa/darkmc/protocol-test.mjs ../qa/darkmc/potions.mjs ../qa/darkmc/route-sdk.mjs "$tmp/"
 node ../qa/darkmc/fast.mjs
 node ../qa/darkmc/arena.mjs
 (cd "$tmp" && python3 make-egg.py)
@@ -17,6 +17,7 @@ cmp egg-darkmc-testing.json "$tmp/egg-darkmc-testing.json"
 cd "$tmp"
 npm ci --ignore-scripts --no-audit --no-fund
 node potions.mjs
+node protocol-test.mjs
 node route-sdk.mjs
 umask 077
 mkdir .private
@@ -44,7 +45,7 @@ try {
   await client.connect(new StreamableHTTPClientTransport(url,{requestInit:{headers}}))
   assert.deepEqual((await client.listTools()).tools.map(t=>t.name).sort(),['capture','join','play','status'])
   const result=await client.callTool({name:'status',arguments:{}})
-  assert.deepEqual(JSON.parse(result.content[0].text),{bots:[],fabric:false,version:'1.21.11',worker:'1.6.0'})
+  assert.deepEqual(JSON.parse(result.content[0].text),{bots:[],fabric:false,version:'1.21.11',worker:'1.7.0'})
   console.log('PASS egg regeneration, authentication, origin, discovery and idle status')
 } finally { await client.close() }
 JS
