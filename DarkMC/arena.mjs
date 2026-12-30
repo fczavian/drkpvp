@@ -53,11 +53,22 @@ export function arena(b, clock = () => performance.now()) {
       swings: 0,
       heals: 0,
       recoveries: 0,
+      splashes: 0,
+      apples: 0,
+      hurtEvents: 0,
+      corrections: 0,
+      incoming: 0,
+      impacts: [],
+      attempts: [],
     }
     fight = {
       start: now,
       hit: -Infinity,
       heal: -Infinity,
+      splash: -Infinity,
+      hurt: -Infinity,
+      refill: 0,
+      ready: 0,
       tries: new Set(),
       side: 1,
       check: now + 5500,
@@ -86,19 +97,17 @@ export function arena(b, clock = () => performance.now()) {
       return
     }
     p.ticks++
-    if (f.using) {
-      if (now < f.until) return
+    if (f.using && now >= f.until) {
       b.deactivateItem()
       f.using = false
     }
-    function use(i) {
-      p.motion = null
-      b.clearControlStates()
+    function use(i, kind = "drink") {
       b.setQuickBarSlot(i)
       b.activateItem()
-      f.using = true
+      f.using = kind
       f.until = now + 1800
     }
+    if (f.using === "drink") return
     if (age < 5000) {
       const drink = slots.findLastIndex(
         (x, i) => x?.name === "potion" && !f.tries.has(i),
@@ -120,6 +129,8 @@ export function arena(b, clock = () => performance.now()) {
     ) {
       p.motion = null
       b.clearControlStates()
+      f.impact = null
+      f.throwing = null
       p.phase = "tracking"
       f.missing ??= now
       if (now - f.missing > 10000) end("target lost")
@@ -132,27 +143,102 @@ export function arena(b, clock = () => performance.now()) {
       dist = pos.distanceTo(e.position)
     if (dist > 80 || !Number.isFinite(dist)) return end("out of arena")
     p.range = +dist.toFixed(2)
+    // Net motion over the next five physics ticks includes player input.
+    // A correction or a second hit interrupts the measurement.
+    if (f.impact) {
+      const { record, start } = f.impact
+      record.ticks = p.ticks - record.tick
+      record.horizontal = +Math.hypot(pos.x - start.x, pos.z - start.z).toFixed(
+        3,
+      )
+      record.rise = Math.max(record.rise, +(pos.y - start.y).toFixed(3))
+      if (record.ticks >= 5) f.impact = null
+    }
     const apple = slots.findIndex(
       (x) => x?.name === "golden_apple" || x?.name === "enchanted_golden_apple",
     )
-    if (b.health <= 12 && apple >= 0 && now - f.heal > 5500) {
-      f.heal = now
-      p.phase = "healing"
-      p.heals++
-      use(apple)
-      return
+    // A number-key swap is one transaction and leaves the cursor empty.
+    // Never displace gear, food or unconsumed buffs.
+    const pot = slots.findIndex(healingSplash)
+    if (
+      pot < 0 &&
+      !f.using &&
+      !f.pending &&
+      now >= f.refill &&
+      !b.inventory.selectedItem &&
+      now - f.splash > 350
+    ) {
+      const dest = slots.findIndex((x) => !x || x.name === "glass_bottle")
+      const src = b.inventory.slots.findIndex(
+        (x, i) => i >= 9 && i < 36 && healingSplash(x),
+      )
+      if (dest >= 0 && src >= 0) {
+        f.pending = true
+        f.refill = now + 1000
+        b.clickWindow(src, dest, 2)
+          .catch(() => {
+            if (fight === f) p.refillFailed = true
+          })
+          .finally(() => {
+            f.pending = false
+          })
+      }
     }
-    if (b.quickBarSlot !== sword) b.setQuickBarSlot(sword)
+    const emergency = b.health <= 10 && pot >= 0 && now - f.splash >= 1100
+    if (emergency && f.using === "apple" && f.until - now > 600) {
+      b.deactivateItem()
+      f.using = false
+    }
+    if (!f.using && emergency && !f.throwing) {
+      f.throwing = { slot: pot, deadline: now + 850 }
+    }
+    if (
+      f.throwing &&
+      (pot !== f.throwing.slot || b.health > 12 || now > f.throwing.deadline)
+    ) {
+      f.throwing = null
+      f.splash = now
+    }
+    if (
+      !f.using &&
+      !f.throwing &&
+      b.health <= 14 &&
+      apple >= 0 &&
+      now - f.heal >= 4700 &&
+      now - f.splash >= 700 &&
+      !(f.pending && b.health <= 10)
+    ) {
+      f.heal = now
+      p.heals++
+      p.apples++
+      use(apple, "apple")
+    }
+    const healing = !!(f.using || f.throwing || now - f.splash < 250)
+    if (!healing && b.quickBarSlot !== sword) {
+      b.setQuickBarSlot(sword)
+      f.ready = now + 640
+    }
     const dx = e.position.x - pos.x,
       dz = e.position.z - pos.z
     const yaw = Math.atan2(-dx, -dz)
     const delta = Math.atan2(Math.sin(yaw - self.yaw), Math.cos(yaw - self.yaw))
-    const pitch = Math.atan2(
-      e.position.y + 1.25 - pos.y - 1.62,
-      Math.hypot(dx, dz),
-    )
+    const pitch = f.throwing
+      ? -1.52
+      : Math.atan2(e.position.y + 1.25 - pos.y - 1.62, Math.hypot(dx, dz))
     // Ease into the target, settling small residual errors in one tick.
-    const clamp = (x) => Math.sign(x) * Math.min(Math.abs(x), 0.48, 0.07 + Math.abs(x) * 0.62)
+    const clamp = (x) =>
+      Math.sign(x) * Math.min(Math.abs(x), 0.48, 0.07 + Math.abs(x) * 0.62)
+    // physicsTick precedes the movement update. Require the existing
+    // rotation to intersect the target before sending an attack.
+    const inSight =
+      !healing &&
+      now >= f.ready &&
+      now - f.hit >= 640 &&
+      now - f.hurt >= 500 &&
+      dist <= 3 &&
+      Math.abs(delta) < 0.24 &&
+      b.entityAtCursor(3) === e
+    const aimedDown = self.pitch < -1.42
     b.look(
       self.yaw + clamp(delta),
       self.pitch + clamp(pitch - self.pitch),
@@ -164,7 +250,7 @@ export function arena(b, clock = () => performance.now()) {
     p.grounded = grounded
     p.yawError = +delta.toFixed(3)
     // Airborne displacement isn't evidence of a blocked ground path.
-    if (!grounded || dist <= 3 || Math.abs(delta) >= 0.55) {
+    if (healing || !grounded || dist <= 3 || Math.abs(delta) >= 0.55) {
       f.prev = undefined
       f.avoid = 0
       f.check = now + 550
@@ -193,36 +279,114 @@ export function arena(b, clock = () => performance.now()) {
     // Floor probes relative to airborne feet can miss the floor entirely.
     const front = grounded ? terrain(self.yaw) : 1
     const recovering = now < f.avoid
-    let side = recovering ? f.side : Math.floor(age / 900) % 2 ? 1 : -1
+    const velocity = self.velocity
+    const away =
+      velocity && dist > 0 ? -(velocity.x * dx + velocity.z * dz) / dist : 0
+    p.awaySpeed = +away.toFixed(3)
+    const retreat = healing || (dist < 1.95 && away < 0.1)
+    const back =
+      grounded &&
+      aligned &&
+      retreat &&
+      away < 0.1 &&
+      terrain(self.yaw + Math.PI) === 1
+    if (!recovering && now >= (f.turn ?? 0)) {
+      f.side *= -1
+      f.turn = now + (dist < 2 ? 450 : 750)
+    }
+    let side = f.side
     let lateral = false
-    if (grounded && aligned && (!front || recovering || (dist <= 3 && front === 1))) {
-      const clear = (dir) => terrain(self.yaw + dir * Math.PI / 2) === 1
+    if (
+      grounded &&
+      aligned &&
+      (healing || !front || recovering || (dist <= 3 && front === 1))
+    ) {
+      const clear = (dir) => terrain(self.yaw + (dir * Math.PI) / 2) === 1
       lateral = clear(side)
       if (!lateral) {
         side *= -1
         lateral = clear(side)
       }
-      if (recovering) f.side = side
+      f.side = side
     }
-    const forward = aligned && !!front && dist > 2.25 && !(recovering && lateral && front === 1)
-    p.motion = { forward, side: lateral ? side : 0, front: grounded ? front : null }
+    // Counter outward momentum early. Do not backpedal into a knockback.
+    const closeGap = dist > 2.58 || (away > 0.1 && dist > 2)
+    const forward =
+      !healing &&
+      !back &&
+      aligned &&
+      !!front &&
+      closeGap &&
+      !(recovering && lateral && front === 1)
+    if (
+      lateral &&
+      (forward || back) &&
+      terrain(self.yaw + side * Math.PI * (back ? 0.75 : 0.25)) !== 1
+    )
+      lateral = false
+    b.setControlState("back", back)
+    p.motion = {
+      forward,
+      back,
+      side: lateral ? side : 0,
+      front: grounded ? front : null,
+    }
     b.setControlState("forward", forward)
     b.setControlState("sprint", forward && dist > 3)
     b.setControlState("jump", forward && front === 2 && !!self.onGround)
     b.setControlState("left", lateral && side === 1)
     b.setControlState("right", lateral && side === -1)
+    if (healing) {
+      p.phase = f.throwing ? "splash" : f.using ? "apple" : "retreat"
+      if (f.throwing && aimedDown && grounded && aligned && pot >= 0) {
+        b.setQuickBarSlot(pot)
+        b.activateItem()
+        f.throwing = null
+        f.splash = now
+        p.heals++
+        p.splashes++
+      }
+      return
+    }
     p.phase = dist <= 3 ? "melee" : "chase"
-    if (
-      dist <= 3 &&
-      Math.abs(delta) < 0.24 &&
-      now - f.hit >= 640 &&
-      b.entityAtCursor(3) === e
-    ) {
+    if (inSight) {
       b.attack(e)
       p.swings++
       f.hit = now
+      p.attempts.push({
+        tick: p.ticks,
+        range: p.range,
+        yaw: p.yawError,
+        grounded,
+      })
+      if (p.attempts.length > 12) p.attempts.shift()
     }
   }
+  b.on("forcedMove", () => {
+    if (fight && clock() - fight.start > 5000) {
+      b.pilot.corrections++
+      fight.impact = null
+      fight.prev = undefined
+      fight.avoid = 0
+    }
+  })
+  b.on("entityHurt", (target, source) => {
+    if (!fight || !target || !fight.uuid) return
+    const p = b.pilot
+    if (target === b.entity) {
+      p.incoming++
+      const record = { tick: p.ticks, ticks: 0, rise: 0, horizontal: 0 }
+      p.impacts.push(record)
+      if (p.impacts.length > 6) p.impacts.shift()
+      fight.impact = { record, start: target.position.clone() }
+    }
+    if (target.uuid !== fight.uuid) return
+    fight.hurt = clock()
+    if (source !== b.entity) return
+    p.hurtEvents++
+    const last = p.attempts.at(-1)
+    if (last && fight.hurt - fight.hit < 500) last.hurtTick = p.ticks
+  })
   b.on("messagestr", message)
   b.on("physicsTick", () => {
     try {
@@ -238,4 +402,12 @@ export function arena(b, clock = () => performance.now()) {
     if (!on) end("stopped")
   }
   b.isFighting = () => !!fight
+}
+
+// Vanilla 1.21.11 reports/registries.json, minecraft:potion.
+// Unknown and custom-effect stacks are not safe to throw at our feet.
+export function healingSplash(item) {
+  if (item?.name !== "splash_potion") return false
+  const data = item.componentMap?.get("potion_contents")?.data
+  return [24, 25].includes(data?.potionId) && !data.customEffects?.length
 }

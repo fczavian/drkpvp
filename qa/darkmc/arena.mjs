@@ -146,7 +146,7 @@ for (let i = 0; i < 60; i++) {
   ticks(1)
   if (keys.forward && keys.sprint) drives++
 }
-assert.ok(drives >= 40, 'recovery must leave time for a forward retry')
+assert.ok(drives >= 40, "recovery must leave time for a forward retry")
 assert.ok(b.pilot.recoveries > 0)
 b.entity.onGround = false
 b.entity.position = point(0, 1.15, -1)
@@ -157,11 +157,11 @@ assert.equal(b.entity.velocity.z, -0.35)
 b.entity.onGround = true
 b.entity.position = point(0, 0, 0)
 const floor = b.blockAt
-b.blockAt = q => q.z > 0.9 && q.y < 1 ? {boundingBox:'block'} : floor(q)
+b.blockAt = (q) => (q.z > 0.9 && q.y < 1 ? { boundingBox: "block" } : floor(q))
 ticks(1)
 assert.ok(keys.jump && keys.forward)
 blocked = true
-b.blockAt = q => q.x > 0.8 ? {boundingBox:'block'} : floor(q)
+b.blockAt = (q) => (q.x > 0.8 ? { boundingBox: "block" } : floor(q))
 ticks(2)
 assert.ok(!keys.forward && keys.right && !keys.left)
 blocked = false
@@ -177,4 +177,103 @@ ticks(1)
 assert.deepEqual(keys, {})
 b.emit("respawn")
 assert.ok(!b.isFighting())
-console.log("PASS stalled chase, airborne pursuit, steps, side exit, moving target and loss")
+console.log(
+  "PASS stalled chase, airborne pursuit, steps, side exit, moving target and loss",
+)
+
+opponent.isValid = true
+opponent.position = point(0, 0, 1.6)
+b.entity.velocity = point(0, 0, 0)
+round()
+ticks(120)
+assert.ok(keys.back && !keys.forward && (keys.left || keys.right))
+const firstSide = keys.left
+ticks(9)
+assert.notEqual(keys.left, firstSide)
+b.health = 13
+ticks(10)
+assert.equal(b.pilot.phase, "apple")
+assert.ok(keys.back && (keys.left || keys.right))
+b.blockAt = (q) => (q.z < -0.8 ? { boundingBox: "empty" } : floor(q))
+ticks(1)
+assert.ok(!keys.back && (keys.left || keys.right))
+b.blockAt = floor
+const potion = (potionId) => ({
+  name: "splash_potion",
+  componentMap: new Map([
+    ["potion_contents", { data: { potionId, customEffects: [] } }],
+  ]),
+})
+slots[9] = potion(26)
+slots[10] = potion(25)
+slots[41] = { name: "glass_bottle" }
+let swaps = []
+b.clickWindow = async (src, dest, mode) => {
+  swaps.push([src, dest, mode])
+  ;[slots[src], slots[36 + dest]] = [slots[36 + dest], slots[src]]
+}
+b.health = 18
+ticks(28)
+await Promise.resolve()
+await Promise.resolve()
+assert.deepEqual(swaps, [[10, 5, 2]])
+assert.equal(slots[10].name, "glass_bottle")
+b.health = 7
+b.entity.onGround = false
+ticks(6)
+assert.equal(b.pilot.splashes, 0)
+b.entity.onGround = true
+ticks(1)
+assert.equal(b.pilot.splashes, 1)
+assert.equal(used.at(-1), 5)
+assert.ok(b.entity.pitch < -1.42 && keys.back)
+slots[41] = null
+b.health = 18
+const n = swings
+ticks(16)
+assert.equal(swings, n)
+ticks(3)
+assert.equal(swings, n + 1)
+b.emit("entityHurt", opponent, b.entity)
+assert.equal(b.pilot.hurtEvents, 1)
+assert.equal(b.pilot.attempts.at(-1).hurtTick, b.pilot.ticks)
+ticks(10)
+b.emit("entityHurt", opponent, {})
+ticks(5)
+assert.equal(swings, n + 1)
+assert.equal(b.pilot.hurtEvents, 1)
+ticks(5)
+assert.equal(swings, n + 2)
+b.emit("forcedMove")
+assert.equal(b.pilot.corrections, 1)
+b.entity.velocity = point(0, 0, -0.25)
+opponent.position = point(0, 0, 2.25)
+ticks(1)
+assert.ok(keys.forward && !keys.back)
+assert.equal(b.entity.velocity.z, -0.25)
+ticks(25)
+b.emit("entityHurt", b.entity, opponent)
+b.entity.position = point(0, 0.3, -0.55)
+ticks(5)
+assert.deepEqual(b.pilot.impacts.at(-1), {
+  tick: b.pilot.ticks - 5,
+  ticks: 5,
+  horizontal: 0.55,
+  rise: 0.3,
+})
+b.entity.position = point(0, 0, 0)
+b.entity.velocity = point(0, 0, 0)
+slots[41] = potion(24)
+b.health = 13
+ticks(1)
+assert.equal(b.pilot.phase, "apple")
+b.health = 6
+ticks(1)
+assert.equal(b.pilot.phase, "splash")
+b.autoDuel(false)
+ticks(10)
+assert.deepEqual(keys, {})
+assert.equal(b.pilot.splashes, 1)
+console.log(
+  "PASS spacing, moving apples, unsafe retreat, refill, splash, attack gates, impulse and stop",
+)
