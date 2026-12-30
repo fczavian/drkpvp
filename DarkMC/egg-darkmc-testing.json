@@ -5,12 +5,12 @@
     "update_url": null
   },
   "exported_at": "2026-01-01T00:00:00+00:00",
-  "name": "DarkMC Testing 1.3 Nginx",
+  "name": "DarkMC Testing 1.4 Nginx",
   "author": "darkmc@example.org",
   "description": "Private Minecraft Java 1.21.11 QA worker. Bind Wings to 127.0.0.1:25583 behind host Nginx. Never use a public allocation.",
   "features": null,
   "docker_images": {
-    "DarkMC Testing 1.3": "ghcr.io/fczavian/darkmc-testing:1.3"
+    "DarkMC Testing 1.4": "ghcr.io/fczavian/darkmc-testing:1.4"
   },
   "file_denylist": [
     ".private/**"

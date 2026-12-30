@@ -1,3 +1,4 @@
+import { arena } from "./arena.mjs"
 import { exclusive, stop, ready, route, spar, peer } from "./fast.mjs"
 import chat from "prismarine-chat"
 const Chat = chat("1.21.11")
@@ -16,7 +17,7 @@ export function shutdown() {
   for (const b of bots.values()) b.quit()
 }
 export function makeServer() {
-  const server = new McpServer({ name: "practice", version: "1.3.0" })
+  const server = new McpServer({ name: "practice", version: "1.4.0" })
   function tool(name, inputSchema, fn) {
     server.registerTool(name, { inputSchema }, async (args) => {
       const result = await fn(args)
@@ -50,6 +51,7 @@ export function makeServer() {
     return {
       at: p && [p.x, p.y, p.z].map((x) => +x.toFixed(1)),
       hp: b.health,
+      pilot: b.pilot,
       ground: b.entity?.onGround,
       below: p && b.blockAt(p.offset(0, -0.1, 0))?.name,
       chat: b.log.slice(-5),
@@ -73,6 +75,7 @@ export function makeServer() {
     })
     bots.set(bot, b)
     b.log = []
+    arena(b)
     b.on("messagestr", (m) => {
       b.log.push(m.slice(0, 250))
       if (b.log.length > 10) b.log.shift()
@@ -112,6 +115,17 @@ export function makeServer() {
     {
       bot: id,
       action: z.enum([
+        "auto",
+        "move",
+        "look",
+        "chat",
+        "dig",
+        "place",
+        "select",
+        "drop",
+        "inventory",
+        "swap",
+        "release",
         "route",
         "spar",
         "stop",
@@ -151,15 +165,69 @@ export function makeServer() {
         .max(12000)
         .optional()
         .describe("Milliseconds for forward or QA-only spar"),
-      command: z.string().optional(),
+      target: z
+        .string()
+        .regex(/^[a-zA-Z0-9_]{1,16}$/)
+        .optional(),
+      keys: z
+        .array(
+          z.enum([
+            "forward",
+            "back",
+            "left",
+            "right",
+            "jump",
+            "sprint",
+            "sneak",
+          ]),
+        )
+        .max(7)
+        .optional(),
+      yaw: z
+        .number()
+        .min(-360)
+        .max(360)
+        .optional()
+        .describe("Minecraft degrees"),
+      pitch: z.number().min(-90).max(90).optional(),
+      destination: z.number().int().min(0).max(45).optional(),
+      command: z
+        .string()
+        .min(1)
+        .max(256)
+        .regex(/^[^\r\n\x00]+$/)
+        .optional(),
       slot: z.number().int().min(0).max(53).optional(),
       window: z.number().int().optional(),
       wait: z.number().int().min(0).max(12000).optional(),
     },
-    async ({ bot, action, command, slot, window, wait, steps, duration }) => {
+    async ({
+      bot,
+      action,
+      command,
+      slot,
+      window,
+      wait,
+      steps,
+      duration,
+      target,
+      keys,
+      yaw,
+      pitch,
+      destination,
+    }) => {
       const b = bots.get(bot)
       if (!b) throw Error("Disconnected")
+      if (action === "auto") {
+        b.autoDuel(true)
+        return "Auto duel enabled for next round"
+      }
+      if (action === "inventory")
+        return b.inventory.slots.flatMap((x, i) =>
+          x ? [[i, x.name, x.count]] : [],
+        )
       if (action === "quit" || action === "stop") {
+        b.autoDuel(false)
         stop(b)
         if (action === "quit") {
           b.quit()
@@ -170,6 +238,21 @@ export function makeServer() {
       if (action === "state") {
         if (wait) await sleep(wait)
         if (bots.get(bot) !== b) throw Error("Disconnected")
+        return state(b)
+      }
+      if (action === "command" && command === "/botstop") {
+        b.autoDuel(false)
+        stop(b)
+        return "stopped"
+      }
+      if (action === "command" && command === "/botauto") {
+        b.autoDuel(true)
+        return "armed"
+      }
+      if (b.isFighting() && !["chat", "command"].includes(action))
+        throw Error("Auto duel active. Use stop for manual control.")
+      if (b.isFighting() && command) {
+        b.chat(command)
         return state(b)
       }
       return exclusive(b, async (signal) => {
@@ -183,15 +266,98 @@ export function makeServer() {
               ...(await spar(b, bots, duration ?? 5000, signal)),
               ...state(b),
             }
-          case "command":
-            if (
-              !/^\/(queue|ffa|spawn|leave|party( (leave|invite PracticeQA[12]|join PracticeQA[12]))?|duel( PracticeQA[12])?|accept|deny|stats|leaderboard|settings|kiteditor|pa)$/.test(
-                command || "",
+          case "chat":
+          case "command": {
+            if (!command) throw Error("Missing chat or command")
+            const invite = command.match(/^\/nethpot (\w{1,16})$/)
+            if (invite) {
+              b.autoDuel(true)
+              return route(
+                b,
+                [
+                  { hotbar: 0 },
+                  { label: invite[1] },
+                  { label: "ɴᴇᴛʜᴘᴏᴛ" },
+                  { label: "Obsidian Court" },
+                  { label: "Best of 1" },
+                ],
+                state,
+                signal,
               )
-            )
-              throw Error("Unsupported command")
+            }
             b.chat(command)
             break
+          }
+          case "move":
+            for (const k of keys ?? ["forward"]) b.setControlState(k, true)
+            await sleep(duration ?? 500, undefined, { signal })
+            break
+          case "look":
+            if (target) {
+              const e = b.players[target]?.entity
+              if (!e) throw Error("Player not visible")
+              await b.lookAt(e.position.offset(0, 1.35, 0), true)
+            } else {
+              if (yaw === undefined || pitch === undefined)
+                throw Error("Supply yaw and pitch")
+              await b.look(
+                Math.PI - (yaw * Math.PI) / 180,
+                (-pitch * Math.PI) / 180,
+                true,
+              )
+            }
+            break
+          case "select":
+            if (!(slot < 9)) throw Error("Hotbar slot required")
+            b.setQuickBarSlot(slot)
+            break
+          case "release":
+            b.deactivateItem()
+            break
+          case "drop":
+            if (!b.heldItem) throw Error("Empty hand")
+            await b.tossStack(b.heldItem)
+            break
+          case "swap":
+            if (
+              b.currentWindow ||
+              !(slot <= 45) ||
+              destination === undefined ||
+              !b.inventory.slots[slot]
+            )
+              throw Error("Invalid source or destination")
+            await b.moveSlotItem(slot, destination)
+            break
+          case "dig":
+          case "place": {
+            const block = b.blockAtCursor(4.5)
+            if (!block) throw Error("No block in reach")
+            if (action === "dig") {
+              if (!b.canDigBlock(block)) throw Error("Cannot dig here")
+              const cancel = () => b.stopDigging()
+              signal.addEventListener("abort", cancel, { once: true })
+              try {
+                await b.dig(block)
+              } finally {
+                signal.removeEventListener("abort", cancel)
+              }
+            } else {
+              const face = [
+                [0, -1, 0],
+                [0, 1, 0],
+                [0, 0, -1],
+                [0, 0, 1],
+                [-1, 0, 0],
+                [1, 0, 0],
+              ][block.face]
+              if (!face) throw Error("No block face")
+              await b.placeBlock(
+                block,
+                block.position.scaled(0).offset(...face),
+              )
+            }
+            break
+          }
           case "click":
             if (
               !b.currentWindow ||
@@ -216,10 +382,23 @@ export function makeServer() {
             break
           case "attack":
           case "interact": {
-            const e = peer(b, bots, 3)
+            const get = () =>
+              target ? b.players[target]?.entity : peer(b, bots, 3)
+            const e = get()
+            if (
+              !e?.isValid ||
+              e === b.entity ||
+              e.position.distanceTo(b.entity.position) > 3
+            )
+              throw Error("Player out of reach")
             await b.lookAt(e.position.offset(0, 1, 0), true)
             signal.throwIfAborted()
-            if (peer(b, bots, 3) !== e) throw Error("Peer changed")
+            if (
+              get() !== e ||
+              e.position.distanceTo(b.entity.position) > 3 ||
+              b.entityAtCursor(3) !== e
+            )
+              throw Error("Peer changed")
             if (action === "attack") b.attack(e)
             else {
               await b.activateEntityAt(e, e.position.offset(0, 1, 0))
@@ -267,6 +446,7 @@ export function makeServer() {
     bots: [...bots.keys()],
     fabric: process.env.FABRIC_ENABLED === "1",
     version: "1.21.11",
+    worker: "1.4.0",
   }))
   return server
 }

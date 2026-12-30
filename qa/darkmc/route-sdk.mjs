@@ -28,6 +28,9 @@ mf.createBot = ({ username }) => {
     blockAt() {
       return { name: "stone" }
     },
+    chat(value) {
+      assert.equal(value, "/stats")
+    },
     clearControlStates() {},
     setQuickBarSlot() {},
     activateItem() {
@@ -82,7 +85,11 @@ try {
     (await call("play", { action: "route", steps: [{ hotbar: 9 }] })).isError,
   )
   assert.ok(
-    (await call("play", { action: "command", command: "/op PracticeQA1" }))
+    (await call("play", { action: "command", command: "/stats\n/leave" }))
+      .isError,
+  )
+  assert.ok(
+    !(await call("play", { action: "command", command: "/stats", wait: 0 }))
       .isError,
   )
   await call("play", { action: "quit" })
