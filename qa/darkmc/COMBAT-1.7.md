@@ -102,3 +102,13 @@ Keep any occupied offhand intact and fall back to hotbar food. Track the
 consumed stack in the correct hand. Keeping the sword equipped avoids
 an extra 640 ms re-equip delay. Eating still blocks attacks, and normal
 cooldown, cursor, range and correction checks apply after completion.
+
+### 1.7.5 reactive footwork
+
+The Medal clip at 00:35–00:43 shows a splash, offhand eating, separation
+and re-engagement. Camera angles alone do not identify exact key inputs.
+Replace periodic side flips with a filtered estimate of opponent travel
+across the line of sight. Follow sustained crossings and pivot once after
+damage against a stationary target. Keep terrain checks and impulse coasting.
+Start closing beyond 2.58 blocks and release at 2.38, with earlier pursuit
+on opening range. These are controller settings, not video measurements.

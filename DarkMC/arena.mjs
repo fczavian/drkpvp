@@ -407,6 +407,18 @@ export function arena(b, clock = () => performance.now()) {
         : 0
     const aimX = lead ? dx + lead * (e.position.x - f.targetPos.x) : dx
     const aimZ = lead ? dz + lead * (e.position.z - f.targetPos.z) : dz
+    // Project target travel onto our left axis. Ignore teleports and
+    // smooth single-packet changes before committing to a new lane.
+    const cross =
+      f.targetPos && horizontalSpeed < 0.45 && dist > 0
+        ? ((e.position.x - f.targetPos.x) * dz -
+            (e.position.z - f.targetPos.z) * dx) /
+          dist
+        : 0
+    f.cross =
+      !f.targetPos || horizontalSpeed >= 0.45 || healing || dist > 4
+        ? 0
+        : (f.cross ?? 0) * 0.65 + cross * 0.35
     f.targetPos = e.position.clone()
     const yaw = Math.atan2(-aimX, -aimZ)
     const delta = Math.atan2(Math.sin(yaw - self.yaw), Math.cos(yaw - self.yaw))
@@ -524,9 +536,28 @@ export function arena(b, clock = () => performance.now()) {
       !(f.using && self.isCollidedHorizontally) &&
       away < 0.1 &&
       terrain(self.yaw + Math.PI) === 1
-    if (!recovering && now >= (f.turn ?? 0)) {
-      f.side *= -1
-      f.turn = now + (dist < 2 ? 450 : 750)
+    if (
+      grounded &&
+      aligned &&
+      !healing &&
+      !recovering &&
+      !displaced &&
+      !settling &&
+      dist <= 3 &&
+      now >= (f.turn ?? 0)
+    ) {
+      // Follow a crossing opponent. Pivot after taking a hit if the
+      // opponent is holding their lane. Keep the same side between cues.
+      const lane = Math.abs(f.cross) > 0.07 ? Math.sign(f.cross) : 0
+      const pivot = now - f.lastDamage < 350 && f.pivot !== f.lastDamage
+      if (lane || pivot) {
+        if (pivot) f.pivot = f.lastDamage
+        const next = lane || -f.side
+        if (next !== f.side) {
+          f.side = next
+          f.turn = now + 300
+        }
+      }
     }
     let side = f.side
     let lateral = false
@@ -545,7 +576,14 @@ export function arena(b, clock = () => performance.now()) {
       f.side = side
     }
     // Counter outward momentum early. Do not backpedal into a knockback.
-    const closeGap = dist > 2.58 || (grounded && away > 0.1 && dist > 2)
+    // Separate start/stop distances so small range changes don't tap
+    // forward on alternating ticks. Close sooner on a retreating target.
+    f.closing =
+      !healing &&
+      aligned &&
+      (dist > (f.closing ? 2.38 : 2.58) ||
+        (dist > 2.45 && opening > 0.08 && opening < 0.45))
+    const closeGap = f.closing || (grounded && away > 0.1 && dist > 2)
     const forward =
       !healing &&
       !back &&
@@ -720,6 +758,7 @@ export function arena(b, clock = () => performance.now()) {
       fight.critUntil = 0
       fight.lastY = undefined
       fight.targetPos = undefined
+      fight.closing = false
       fight.resyncUntil = b.pilot.ticks + 1
       fight.walkUntil = b.pilot.ticks + 8
       if (fight.impact) fight.impact.record.corrected = true

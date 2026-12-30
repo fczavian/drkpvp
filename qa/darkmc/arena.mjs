@@ -191,6 +191,9 @@ ticks(120)
 assert.ok(keys.back && !keys.forward && (keys.left || keys.right))
 const firstSide = keys.left
 ticks(9)
+assert.equal(keys.left, firstSide)
+b.emit("entityHurt", b.entity)
+ticks(1)
 assert.notEqual(keys.left, firstSide)
 b.health = 13
 ticks(10)
@@ -550,4 +553,37 @@ assert.equal(slots[45].name, "totem_of_undying")
 b.emit("death")
 console.log(
   "PASS offhand apple, immediate eligible counterattack and protected totem",
+)
+
+b.health = 20
+opponent.position = point(0, 0, 2.4)
+round()
+ticks(120)
+for (const x of [-0.14, -0.28, -0.42]) {
+  opponent.position.x = x
+  ticks(1)
+}
+assert.ok(keys.right && !keys.left)
+opponent.position.x = -0.23
+ticks(1)
+assert.ok(keys.right)
+for (let i = 0; i < 6; i++) {
+  opponent.position.x += 0.13
+  ticks(1)
+}
+assert.ok(keys.left && !keys.right)
+for (const [z, drive] of [
+  [2.7, true],
+  [2.56, true],
+  [2.59, true],
+  [2.35, false],
+  [2.39, false],
+]) {
+  opponent.position = point(0, 0, z)
+  ticks(1)
+  assert.equal(keys.forward, drive)
+}
+b.emit("death")
+console.log(
+  "PASS crossing pursuit, reversal damping and stable closing distance",
 )
