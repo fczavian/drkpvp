@@ -68,3 +68,7 @@ Published [the worker](https://github.com/fczavian/drkpvp/actions/runs/526391304
 ## DarkMC 1.4
 
 Worker-side automatic 1v1 control and broader player controls published in [run 52641874627](https://github.com/fczavian/drkpvp/actions/runs/52641874627). See [upgrade and permissions](qa/darkmc/REALTIME.md). The previous worker returned PracticeQA1 to the lobby with a draw result and disconnected on request from the connector. 1.4 still requires worker deployment and live verification. No server permissions changed.
+
+## MCP 1.4 live checkpoint
+
+Authenticated worker 1.4.0 verified. See [MCP handoff](qa/darkmc/HANDOFF.md) for active duel evidence, the close-range stall and remaining checks.

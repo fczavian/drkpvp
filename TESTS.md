@@ -67,3 +67,7 @@ Before rollout one live play state call at zero requested delay took 3504 ms. A 
 ## 1.4
 
 bash qa/darkmc/smoke.sh passed on Node 24 including simulated server team announcements, countdown, pursuit, obstacle response, cooldown, cursor exclusion, apple selection, death, stop, result cleanup, SDK menu routing and HTTP authentication. Anonymous manifest matched the published digest. Real tick rate, hits, item consumption, obstacle navigation and additional manual controls still require live testing on the separate worker.
+
+## First live 1.4 duel
+
+The NethPot shortcut sent a Best of 1 invite. Opponent accepted. Autonomous pursuit and three apples consumed were observed. Pilot reached 44 swing attempts. Close-range progress stalled repeatedly and Grim logged AntiKB and Simulation. Final server hit count and outcome were not observed at handoff.
