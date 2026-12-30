@@ -871,3 +871,34 @@ b.emit("death")
 console.log(
   "PASS early jump read, two-hit combo exit, impulse priority and counter reset",
 )
+
+b.health = 20
+b.entity.effects = {}
+b.registry.effectsByName.Speed = { id: 1 }
+opponent.position = point(0, 0, 16)
+slots[5] = { maxDurability: 400, durabilityUsed: 340 }
+slots[41] = potion(25)
+round()
+ticks(101)
+assert.equal(b.pilot.armorPct, 15)
+assert.equal(b.pilot.armorLow, true)
+const speed = { id: 1, duration: 110 }
+b.entity.effects[1] = speed
+b.emit("entityEffect", b.entity, speed)
+slots[42] = { ...potion(13), name: "potion", count: 1 }
+ticks(29)
+assert.notEqual(b.pilot.phase, "buff")
+ticks(1)
+assert.equal(b.pilot.phase, "buff")
+assert.equal(b.quickBarSlot, 6)
+b.emit("death")
+b._client.emit("update_time", { age: 100n })
+now += 2000
+b._client.emit("update_time", { age: 120n })
+round()
+ticks(1)
+assert.equal(b.pilot.cooldownMs, 782)
+b.emit("death")
+console.log(
+  "PASS armor warning, pre-expiry speed refresh and slow server cooldown",
+)

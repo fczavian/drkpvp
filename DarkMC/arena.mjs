@@ -9,6 +9,25 @@ export function arena(b, clock = () => performance.now()) {
     if (["ender_pearl", "minecraft:ender_pearl"].includes(cooldownGroup))
       pearlReady = clock() + cooldownTicks * 50
   })
+  // Estimate server pace from world age, ignoring stalls and dimension resets.
+  // Mineflayer stores the initial duration without ticking it down.
+  const applied = new WeakMap()
+  b.on("entityEffect", (entity, effect) => {
+    if (entity === b.entity) applied.set(effect, clock())
+  })
+  let tickMs = 50,
+    sample
+  b._client?.on("update_time", ({ age }) => {
+    const t = clock(),
+      n = Number(age)
+    if (!Number.isFinite(n)) return
+    if (sample && n > sample.n) {
+      const ms = (t - sample.t) / (n - sample.n)
+      if (ms >= 35 && ms <= 125)
+        tickMs = Math.max(50, tickMs * 0.75 + ms * 0.25)
+    }
+    sample = { n, t }
+  })
   function finishUse(result) {
     const f = fight
     if (!f?.using) return
@@ -184,6 +203,25 @@ export function arena(b, clock = () => performance.now()) {
       return
     }
     p.ticks++
+    const cooldown = Math.max(640, 12.5 * tickMs)
+    const latency = Math.min(
+      2,
+      Math.max(0, (b.player?.ping || 0) / (2 * tickMs)),
+    )
+    p.tickMs = Math.round(tickMs)
+    p.cooldownMs = Math.ceil(cooldown)
+    const armor = b.inventory.slots
+      .slice(5, 9)
+      .filter((x) => x?.maxDurability > 0 && Number.isFinite(x.durabilityUsed))
+    p.armorPct = armor.length
+      ? Math.round(
+          100 *
+            Math.min(
+              ...armor.map((x) => 1 - x.durabilityUsed / x.maxDurability),
+            ),
+        )
+      : null
+    p.armorLow = p.armorPct !== null && p.armorPct < 22
     if (
       f.pearlCount &&
       (slots[f.pearlSlot]?.name !== "ender_pearl" ||
@@ -225,7 +263,7 @@ export function arena(b, clock = () => performance.now()) {
       const item = f.offhand ? offhand : slots[i]
       if (b.quickBarSlot !== f.useSlot) {
         b.setQuickBarSlot(f.useSlot)
-        if (f.offhand) f.ready = now + 640
+        if (f.offhand) f.ready = now + cooldown
       }
       f.useName = item.name
       f.useCount = item.count
@@ -351,8 +389,8 @@ export function arena(b, clock = () => performance.now()) {
     // Stage a second heal in a free slot during separation, never in a trade.
     const stock =
       pot >= 0 &&
-      dist >= 6 &&
-      now - f.lastDamage >= 1000 &&
+      dist >= 5 &&
+      now - f.lastDamage >= 850 &&
       b.health > 10 &&
       self.onGround &&
       !f.throwing &&
@@ -464,7 +502,8 @@ export function arena(b, clock = () => performance.now()) {
       canWait &&
       (now - f.regenWait < 600 ||
         (now - f.gainedAt < 600 && now - f.regenWait < 2000))
-    const needsApple = effective <= (room ? 16 : 14) && !recoveringFood
+    const needsApple =
+      effective <= (room ? (p.armorLow ? 18 : 16) : 14) && !recoveringFood
     p.recovery = critical
       ? "critical"
       : needsPot
@@ -497,10 +536,48 @@ export function arena(b, clock = () => performance.now()) {
       p.appleHand = isApple(offhand) ? "off" : "main"
       use(apple, "apple")
     }
+    // Only re-buff in a quiet gap, using vanilla 1.21.11 drinkable potions.
+    if (
+      !f.using &&
+      !f.throwing &&
+      !f.thrown &&
+      !f.pending &&
+      !needsApple &&
+      !needsPot &&
+      dist >= 12 &&
+      self.onGround &&
+      now - f.lastDamage >= 1500 &&
+      now >= (f.buffRetry ?? 0) &&
+      !b.inventory.selectedItem
+    ) {
+      const buff = slots.findIndex((item) => {
+        if (item?.name !== "potion") return false
+        const data = item.componentMap?.get("potion_contents")?.data
+        if (!data || data.customEffects?.length) return false
+        const name = [13, 14, 15].includes(data.potionId)
+          ? "Speed"
+          : [34, 35, 36].includes(data.potionId)
+            ? "Strength"
+            : null
+        const id = name && b.registry?.effectsByName?.[name]?.id
+        if (id == null) return false
+        const effect = self.effects?.[id]
+        if (!effect) return true
+        const elapsed = (now - (applied.get(effect) ?? now)) / tickMs
+        return effect.duration >= 0 && effect.duration - elapsed <= 80
+      })
+      if (buff >= 0) {
+        f.buffRetry = now + 3000
+        b.clearControlStates()
+        p.phase = "buff"
+        use(buff)
+        return
+      }
+    }
     const healing = !!(f.using || f.throwing || now - f.splash < 250)
     if (!healing && b.quickBarSlot !== sword) {
       b.setQuickBarSlot(sword)
-      f.ready = now + 640
+      f.ready = now + cooldown
     }
     const dx = e.position.x - pos.x,
       dz = e.position.z - pos.z
@@ -515,7 +592,7 @@ export function arena(b, clock = () => performance.now()) {
       horizontalSpeed > 0 &&
       horizontalSpeed < 0.45 &&
       !f.throwing
-        ? Math.min(0.65, 0.12 / horizontalSpeed)
+        ? Math.min(0.65 + latency, 0.16 / horizontalSpeed)
         : 0
     const aimX = lead ? dx + lead * (e.position.x - f.targetPos.x) : dx
     const aimZ = lead ? dz + lead * (e.position.z - f.targetPos.z) : dz
@@ -581,7 +658,9 @@ export function arena(b, clock = () => performance.now()) {
       f.dodgeUntil = -1
     } else if (dy > 0.055) f.rises = (f.rises ?? 0) + 1
     const threat =
-      ((repeated || anticipate) && dy >= 0.22 && height >= 0.28) ||
+      ((repeated || anticipate) &&
+        dy >= (repeated ? 0.16 : 0.22) &&
+        height >= 0.28) ||
       (f.rises >= 2 && height >= 0.58 && dy > 0) ||
       (dy < -0.04 && height > 0.32 && (anticipate || repeated))
     if (
@@ -672,11 +751,11 @@ export function arena(b, clock = () => performance.now()) {
     const cautious = unstable || p.ticks <= f.cautiousUntil
     const reach = cautious ? 2.55 : p.ticks <= (f.walkUntil ?? 0) ? 2.65 : 2.8
     const separating = Math.max(opening, radial, 0)
-    const safeRange = dist + Math.min(0.55, separating * 2) <= reach
+    const safeRange = dist + Math.min(0.55, separating * (1 + latency)) <= reach
     if (!safeRange && dist <= 2.8 && !healing) p.rangeHolds++
     const rayReady =
       !healing &&
-      now - f.hit >= (unstable ? 580 : 640) &&
+      now - f.hit >= (unstable ? cooldown - 60 : cooldown) &&
       safeRange &&
       Math.abs(delta) < 0.2 &&
       b.entityAtCursor(reach) === e
@@ -684,7 +763,10 @@ export function arena(b, clock = () => performance.now()) {
     // same reachable target, not just one transient cursor intersection.
     const steady = f.rayTick === p.ticks - 1
     const charged =
-      rayReady && now >= f.ready && now - f.hit >= 640 && now - f.hurt >= 500
+      rayReady &&
+      now >= f.ready &&
+      now - f.hit >= cooldown &&
+      now - f.hurt >= 10 * tickMs
     const inSight = charged && (!unstable || steady)
     if (rayReady) f.rayTick = p.ticks
     if (charged && !inSight) p.aimHolds++
@@ -784,7 +866,7 @@ export function arena(b, clock = () => performance.now()) {
         const next = lane || -f.side
         if (next !== f.side) {
           f.side = next
-          f.turn = now + 300
+          f.turn = now + (rush ? 200 : kite ? 350 : 300)
         }
       }
     }
@@ -812,7 +894,7 @@ export function arena(b, clock = () => performance.now()) {
       !healing &&
       aligned &&
       (dist > (f.closing ? 2.38 : cautious || kite ? 2.48 : 2.58) ||
-        (dist > 2.45 && opening > 0.08 && opening < 0.45))
+        (dist > (kite ? 2.32 : 2.45) && opening > 0.08 && opening < 0.45))
     const closeGap = f.closing || (grounded && away > 0.1 && dist > 2)
     // During repeated corrections let an outward airborne impulse
     // settle before driving forward. Always keep server velocity intact.
@@ -862,6 +944,7 @@ export function arena(b, clock = () => performance.now()) {
     const sprint =
       forward &&
       dist > 3.25 &&
+      p.ticks > f.critUntil &&
       p.ticks > (f.walkUntil ?? 0) &&
       !recovering &&
       (food == null || food > 6) &&
@@ -877,8 +960,8 @@ export function arena(b, clock = () => performance.now()) {
       previous?.falling &&
       previous.hurtTick &&
       previous.tick > (f.lastCorrection ?? -1) &&
-      now - f.hit <= (third ? 600 : 550) &&
-      (opening < 0.09 || (third && radial <= 0.03 && horizontal <= 2.35)) &&
+      now - f.hit < cooldown &&
+      (opening < 0.09 || (radial <= 0.03 && horizontal <= 2.35)) &&
       !kite
     const jumpReady =
       grounded &&
@@ -886,9 +969,11 @@ export function arena(b, clock = () => performance.now()) {
       !healing &&
       !settling &&
       (self.velocity?.y ?? 0) <= 0 &&
-      now - f.jump >= (chain ? 600 : 700) &&
+      now - f.jump >= 11 * 50 &&
       !unstable &&
-      !defend &&
+      !evade &&
+      !exposed &&
+      !(anticipate && threat) &&
       !self.isInWater &&
       !self.isInLava &&
       !self.isInWeb &&
@@ -914,6 +999,10 @@ export function arena(b, clock = () => performance.now()) {
       })
     // Start the jump during sword recharge. Only wait for descent while
     // the opponent remains close. A missed launch cannot lock out swings.
+    // Aim for full charge on descent. Retry on landing after knockback
+    // while there is still time to jump. Never postpone a ready ground hit.
+    const remaining = (f.hit + cooldown - now) / 50
+    const forecast = horizontal + Math.max(0, f.trend + away) * (3 + latency)
     const critJump =
       jumpReady &&
       !sprint &&
@@ -921,11 +1010,11 @@ export function arena(b, clock = () => performance.now()) {
       !back &&
       front === 1 &&
       Math.abs(delta) < 0.18 &&
-      horizontal >= (chain ? 1.95 : 2) &&
-      horizontal <= (chain ? 2.75 : 2.65) &&
-      Math.abs(e.position.y - pos.y) < 0.5 &&
-      now - f.hit >= (chain ? 250 : 280) &&
-      now - f.hit <= (chain ? (third ? 600 : 550) : 450) &&
+      horizontal >= 1.85 &&
+      forecast <= (chain ? 2.85 : 2.78) &&
+      Math.abs(e.position.y - pos.y) < 0.9 &&
+      remaining > 0 &&
+      remaining <= (chain ? 8 : 7) &&
       now >= f.ready &&
       b.health > 10 &&
       !impaired(b) &&
@@ -967,7 +1056,7 @@ export function arena(b, clock = () => performance.now()) {
       !grounded &&
       !falling &&
       b.health > 10 &&
-      horizontal < (third ? 2.75 : 2.65) &&
+      horizontal < 2.8 &&
       opening < 0.14
     b.setControlState("back", back)
     p.motion = {
@@ -991,6 +1080,9 @@ export function arena(b, clock = () => performance.now()) {
         f.throwing &&
         f.releaseTick !== p.ticks &&
         aimedDown &&
+        (critical ||
+          Math.hypot(velocity?.x ?? 0, velocity?.z ?? 0) < 0.3 ||
+          f.throwing.deadline - now < 400) &&
         grounded &&
         !settling &&
         pot >= 0 &&
