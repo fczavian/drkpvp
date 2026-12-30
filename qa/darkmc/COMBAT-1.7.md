@@ -47,3 +47,23 @@ The controller now runs on duelInput before physics integration. Recheck
 the Mineflayer PlayerState control reference and attribute mapping if
 dependencies change. The slowdown applies to the duel controller's eating
 and drinking actions. Splash potions are instant.
+
+## 1.7.2 rolling update
+
+Keep the same 1.7 tag. Verify the worker reports 1.7.2 after refresh.
+The 1.7.1 baseline was 124 server hits on 245 swings in 5780 controller
+ticks. Its console contained 79 NoSlow, 48 Simulation and 20 AntiKB lines.
+Normalize by round duration. A pearl landing can also emit forcedMove.
+The previous digest was sha256:f9a2a6670ef91f43f1981ddd98b50e696d9de5be96e45e4041844cf526903d72.
+
+The duel controller uses hotbar pearls on clear level approaches at 14–32
+blocks with at least 16 HP. A local 15 second minimum supplements server
+cooldowns. Compare pearls and pearlsSpent with actual landing positions.
+The arc estimate cannot guarantee a landing when entities or terrain change.
+Check chaseJumps, critJumps and fallingSwings against server damage events.
+A descending swing alone does not establish a critical hit. The local
+integrated test runs Mineflayer physics with a simulated target and cursor.
+
+Check that item use ends on the player's own completion signal, retreat uses
+one direction, and an incoming impulse gets one simulation step without
+steering or jumping. Review Grim with normal checks enabled.

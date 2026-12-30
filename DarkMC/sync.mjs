@@ -8,6 +8,11 @@ export function syncPhysics(bot) {
   // in Mineflayer divides this value by 8000 a second time.
   client.on("entity_velocity", ({ entityId, velocity }) => {
     bot.entities[entityId]?.velocity.update(velocity)
+    if (
+      entityId === bot.entity?.id &&
+      Math.hypot(velocity.x, velocity.y, velocity.z) > 0.08
+    )
+      bot.emit("duelImpulse")
   })
 
   // Position-relative and velocity-relative flags are independent.

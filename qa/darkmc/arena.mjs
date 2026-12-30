@@ -81,6 +81,8 @@ const b = Object.assign(new EventEmitter(), {
     swings++
   },
 })
+b._client = new EventEmitter()
+b.entity.id = 1
 arena(b, () => now)
 const msg = (s, k = "system") => b.emit("messagestr", "DARK PVP › " + s, k)
 function round(kind) {
@@ -193,7 +195,7 @@ assert.notEqual(keys.left, firstSide)
 b.health = 13
 ticks(10)
 assert.equal(b.pilot.phase, "apple")
-assert.ok(keys.back && (keys.left || keys.right))
+assert.ok(keys.back && !keys.left && !keys.right)
 b.blockAt = (q) => (q.z < -0.8 ? { boundingBox: "empty" } : floor(q))
 ticks(1)
 assert.ok(!keys.back && (keys.left || keys.right))
@@ -364,4 +366,85 @@ b.emit("death")
 assert.equal(b.duelConsuming, false)
 console.log(
   "PASS reach margin, eating slowdown lifecycle, sword reset and stationary inventory swap",
+)
+
+const openFloor = (q) =>
+  q.y < 0
+    ? { name: "stone", boundingBox: "block" }
+    : { name: "air", boundingBox: "empty" }
+b.blockAt = openFloor
+slots[38].count = 16
+b.health = 20
+opponent.position = point(0, 0, 20)
+b.entity.position = point(0, 0, 0)
+b.entity.yaw = Math.PI
+const cooldown = (n) =>
+  b._client.emit("set_cooldown", {
+    cooldownGroup: "minecraft:ender_pearl",
+    cooldownTicks: n,
+  })
+round()
+cooldown(300)
+ticks(140)
+assert.ok(b.pilot.chaseJumps > 0)
+assert.equal(b.pilot.pearls, 0)
+cooldown(0)
+b.blockAt = (q) =>
+  q.z > 6 && q.z < 8 ? { name: "stone", boundingBox: "block" } : openFloor(q)
+ticks(6)
+assert.equal(b.pilot.pearls, 0)
+b.blockAt = (q) =>
+  q.z > 15 ? { name: "air", boundingBox: "empty" } : openFloor(q)
+ticks(6)
+assert.equal(b.pilot.pearls, 0)
+b.blockAt = openFloor
+b.health = 15
+ticks(5)
+assert.equal(b.pilot.pearls, 0)
+b.health = 20
+ticks(6)
+assert.equal(b.pilot.pearls, 1)
+assert.equal(used.at(-1), 2)
+slots[38].count--
+ticks(40)
+assert.equal(b.pilot.pearlsSpent, 1)
+assert.equal(b.pilot.pearls, 1)
+assert.equal(b.quickBarSlot, 0)
+opponent.position = point(0, 0, 2.25)
+ticks(3)
+assert.equal(b.pilot.swings, 1)
+ticks(4)
+assert.equal(b.pilot.critJumps, 1)
+assert.ok(keys.jump && !keys.sprint)
+b.entity.onGround = false
+for (let i = 1; i <= 7; i++) {
+  b.entity.position = point(0, i * 0.14, 0)
+  b.entity.velocity = point(0, 0.14, 0)
+  ticks(1)
+}
+assert.equal(b.pilot.swings, 1)
+b.entity.velocity = point(0, -0.14, 0)
+b.entity.position = point(0, 0.84, 0)
+ticks(1)
+assert.equal(b.pilot.fallingSwings, 1)
+assert.equal(b.pilot.swings, 2)
+b.entity.velocity = point(0, 0.4, -0.3)
+b.emit("duelImpulse")
+ticks(1)
+assert.deepEqual(keys, {})
+assert.equal(b.entity.velocity.y, 0.4)
+assert.equal(b.pilot.phase, "knockback")
+b.entity.onGround = true
+b.entity.position = point(0, 0, 0)
+b.entity.velocity = point(0, 0, 0)
+b.health = 12
+ticks(1)
+assert.ok(b.duelConsuming)
+b._client.emit("entity_status", { entityId: 2, entityStatus: 9 })
+assert.ok(b.duelConsuming)
+b._client.emit("entity_status", { entityId: 1, entityStatus: 9 })
+assert.ok(!b.duelConsuming)
+b.emit("death")
+console.log(
+  "PASS pearl safety, server cooldown, run jumps, falling strike, impulse coast and item completion",
 )

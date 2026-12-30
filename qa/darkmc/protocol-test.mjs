@@ -1,3 +1,4 @@
+import { arena } from "./arena.mjs"
 import { syncPhysics } from "./sync.mjs"
 import { EventEmitter, once } from "node:events"
 import assert from "node:assert/strict"
@@ -122,6 +123,57 @@ assert.ok(Math.abs(step().pos.z / walk.pos.z - 1.4 * 1.3) < 1e-5)
 assert.equal(attribute.modifiers.length, 2)
 console.log(
   "PASS simulated 20% use input, diagonal speed, independent knockback and speed effects",
+)
+// Exercise the controller on actual integrated gravity and jump velocity.
+bot.clearControlStates()
+bot.entity.attributes = {}
+bot.entity.velocity.set(0, -0.0784, 0)
+bot.entity.position.set(0, 64, 0)
+bot.entity.yaw = 0
+bot.username = "PracticeQA1"
+bot.health = 20
+bot.quickBarSlot = 0
+bot.inventory.slots[36] = { name: "netherite_sword" }
+bot.blockAt = (pos) => {
+  const block = world.getBlock(pos)
+  return { ...block, name: block.type === 0 ? "air" : "stone" }
+}
+const target = {
+  username: "opite",
+  uuid: "opite-id",
+  isValid: true,
+  position: new Vec3(0, 64, -2.2),
+}
+bot.players.opite = { entity: target, uuid: target.uuid }
+bot.entityAtCursor = () => target
+const strikes = []
+bot.attack = () => strikes.push([bot.entity.position.y, bot.entity.velocity.y])
+let time = 0
+arena(bot, () => time)
+for (const line of [
+  "Team 2 • opite",
+  "Team 1 • PracticeQA1",
+  "Obsidian Court • Round 1 • Team 1",
+])
+  bot.emit("messagestr", "DARK PVP › " + line, "system")
+function integrate() {
+  time += 50
+  target.position.x = bot.entity.position.x
+  step().apply(bot)
+}
+for (let i = 0; i < 118; i++) integrate()
+assert.equal(bot.pilot.critJumps, 1)
+assert.ok(strikes[1]?.[0] > 64 && strikes[1][1] < 0)
+assert.equal(bot.pilot.fallingSwings, 1)
+const before = bot.entity.position.clone()
+client.emit("entity_velocity", { entityId: 1, velocity })
+integrate()
+const delta = bot.entity.position.minus(before)
+for (const axis of ["x", "y", "z"])
+  assert.ok(Math.abs(delta[axis] - velocity[axis]) < 1e-6)
+assert.equal(bot.pilot.impulses, 1)
+console.log(
+  "PASS integrated jump, descending sword attempt, and unscaled server impulse",
 )
 bot.emit("end")
 console.log(

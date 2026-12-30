@@ -3,7 +3,26 @@ export function arena(b, clock = () => performance.now()) {
   let fight,
     teams = [],
     since = 0,
-    enabled = true
+    enabled = true,
+    pearlReady = 0
+  b._client?.on("set_cooldown", ({ cooldownGroup, cooldownTicks }) => {
+    if (["ender_pearl", "minecraft:ender_pearl"].includes(cooldownGroup))
+      pearlReady = clock() + cooldownTicks * 50
+  })
+  b._client?.on("entity_status", ({ entityId, entityStatus }) => {
+    if (entityStatus === 9 && entityId === b.entity?.id && fight?.using) {
+      fight.using = false
+      b.duelConsuming = false
+    }
+  })
+  b.on("duelImpulse", () => {
+    if (fight) {
+      if (b.pilot.ticks >= (fight.coastUntil ?? -4) + 2)
+        fight.coastUntil = b.pilot.ticks + 1
+      fight.critUntil = 0
+      b.pilot.impulses++
+    }
+  })
   function end(reason) {
     if (!fight) return
     b.duelConsuming = false
@@ -52,6 +71,12 @@ export function arena(b, clock = () => performance.now()) {
       target: rival[1],
       ticks: 0,
       swings: 0,
+      pearls: 0,
+      pearlsSpent: 0,
+      impulses: 0,
+      chaseJumps: 0,
+      critJumps: 0,
+      fallingSwings: 0,
       heals: 0,
       recoveries: 0,
       pausedAttacks: 0,
@@ -68,6 +93,9 @@ export function arena(b, clock = () => performance.now()) {
     fight = {
       start: now,
       hit: -Infinity,
+      jump: -Infinity,
+      pearl: -Infinity,
+      critUntil: 0,
       heal: -Infinity,
       splash: -Infinity,
       hurt: -Infinity,
@@ -102,13 +130,21 @@ export function arena(b, clock = () => performance.now()) {
     }
     p.ticks++
     if (
+      f.pearlCount &&
+      (slots[f.pearlSlot]?.name !== "ender_pearl" ||
+        slots[f.pearlSlot].count < f.pearlCount)
+    ) {
+      p.pearlsSpent++
+      f.pearlCount = 0
+    }
+    if (
       f.using &&
       (now >= f.until ||
         b.quickBarSlot !== f.useSlot ||
         slots[f.useSlot]?.name !== f.useName ||
         slots[f.useSlot]?.count < f.useCount)
     ) {
-      b.deactivateItem()
+      if (now >= f.until && b.quickBarSlot === f.useSlot) b.deactivateItem()
       f.using = false
       b.duelConsuming = false
     }
@@ -148,6 +184,7 @@ export function arena(b, clock = () => performance.now()) {
       f.impact = null
       f.throwing = null
       p.phase = "tracking"
+      f.targetPos = undefined
       f.missing ??= now
       if (now - f.missing > 10000) end("target lost")
       return
@@ -169,6 +206,14 @@ export function arena(b, clock = () => performance.now()) {
       )
       record.rise = Math.max(record.rise, +(pos.y - start.y).toFixed(3))
       if (record.ticks >= 5) f.impact = null
+    }
+    const coasting = p.ticks <= (f.coastUntil ?? -1)
+    if (coasting) {
+      b.clearControlStates()
+      b.jumpQueued = false
+      p.motion = null
+      p.phase = "knockback"
+      return
     }
     const apple = slots.findIndex(
       (x) => x?.name === "golden_apple" || x?.name === "enchanted_golden_apple",
@@ -269,11 +314,47 @@ export function arena(b, clock = () => performance.now()) {
     }
     const dx = e.position.x - pos.x,
       dz = e.position.z - pos.z
-    const yaw = Math.atan2(-dx, -dz)
+    // Track lateral motion by at most one tick. The attack gate below
+    // still uses the current target and the actual cursor intersection.
+    const horizontalSpeed = f.targetPos
+      ? Math.hypot(e.position.x - f.targetPos.x, e.position.z - f.targetPos.z)
+      : 0
+    const lead =
+      dist < 4 && horizontalSpeed > 0 && horizontalSpeed < 0.45 && !f.throwing
+        ? Math.min(0.65, 0.12 / horizontalSpeed)
+        : 0
+    const aimX = lead ? dx + lead * (e.position.x - f.targetPos.x) : dx
+    const aimZ = lead ? dz + lead * (e.position.z - f.targetPos.z) : dz
+    f.targetPos = e.position.clone()
+    const yaw = Math.atan2(-aimX, -aimZ)
     const delta = Math.atan2(Math.sin(yaw - self.yaw), Math.cos(yaw - self.yaw))
-    const pitch = f.throwing
-      ? -1.52
-      : Math.atan2(e.position.y + 1.25 - pos.y - 1.62, Math.hypot(dx, dz))
+    const horizontal = Math.hypot(dx, dz)
+    const pearl = slots.findIndex(
+      (x) => x?.name === "ender_pearl" && x.count > 0,
+    )
+    const canPearl =
+      !healing &&
+      !f.pending &&
+      pearl >= 0 &&
+      b.health >= 16 &&
+      age >= 6500 &&
+      now >= pearlReady &&
+      now - f.pearl >= 15000 &&
+      self.onGround &&
+      !self.isInWater &&
+      p.ticks > (f.walkUntil ?? 0) &&
+      horizontal >= 14 &&
+      horizontal <= 32 &&
+      Math.abs(e.position.y - pos.y) < 0.5 &&
+      Math.abs(delta) < 0.15
+    const arc = canPearl
+      ? pearlPitch(b, pos, yaw, horizontal - 3, self.velocity)
+      : null
+    const pitch =
+      arc ??
+      (f.throwing
+        ? -1.52
+        : Math.atan2(e.position.y + 1.25 - pos.y - 1.62, horizontal))
     // Ease into the target, settling small residual errors in one tick.
     const clamp = (x) =>
       Math.sign(x) * Math.min(Math.abs(x), 0.48, 0.07 + Math.abs(x) * 0.62)
@@ -293,6 +374,10 @@ export function arena(b, clock = () => performance.now()) {
       Math.abs(delta) < 0.2 &&
       b.entityAtCursor(2.9) === e
     if (inSight && settling) p.pausedAttacks++
+    const pearlAligned =
+      arc !== null &&
+      Math.abs(self.pitch - arc) < 0.025 &&
+      Math.abs(delta) < 0.035
     const aimedDown = self.pitch < -1.42
     b.look(
       self.yaw + clamp(delta),
@@ -302,6 +387,14 @@ export function arena(b, clock = () => performance.now()) {
       if (f === fight) end("look failed")
     })
     const grounded = !!self.onGround
+    if (pearlAligned) {
+      b.setQuickBarSlot(pearl)
+      f.pearlCount = slots[pearl].count
+      f.pearlSlot = pearl
+      b.activateItem()
+      f.pearl = now
+      p.pearls++
+    }
     p.grounded = grounded
     p.yawError = +delta.toFixed(3)
     // Airborne displacement isn't evidence of a blocked ground path.
@@ -382,19 +475,107 @@ export function arena(b, clock = () => performance.now()) {
       terrain(self.yaw + side * Math.PI * (back ? 0.75 : 0.25)) !== 1
     )
       lateral = false
+    // Keep a single retreat direction during use. Prefer backing away
+    // unless the floor behind us is unsafe, then take the clear side.
+    if (f.using && back) lateral = false
+    const sprint =
+      forward && dist > 3.25 && p.ticks > (f.walkUntil ?? 0) && !recovering
+    const clearAbove = (point) =>
+      [2, 3].every(
+        (y) => b.blockAt(point.offset(0, y, 0))?.boundingBox === "empty",
+      )
+    const jumpReady =
+      grounded &&
+      air(b.blockAt(pos)) &&
+      !healing &&
+      !settling &&
+      now - f.jump >= 700 &&
+      !self.isInWater &&
+      !self.isInLava &&
+      !self.isInWeb &&
+      !b.vehicle &&
+      !self.isCollidedHorizontally &&
+      now - f.pearl > 1400 &&
+      arc === null &&
+      p.ticks > (f.walkUntil ?? 0) &&
+      clearAbove(pos)
+    const runJump =
+      jumpReady &&
+      sprint &&
+      dist > 7 &&
+      front === 1 &&
+      Math.abs(delta) < 0.18 &&
+      [1, 2, 3, 4].every((n) => {
+        const v = pos.offset(
+          -Math.sin(self.yaw) * n,
+          0,
+          -Math.cos(self.yaw) * n,
+        )
+        return safeFloor(b, v) && clearAbove(v)
+      })
+    // Start the jump during sword recharge. Only wait for descent while
+    // the opponent remains close. A missed launch cannot lock out swings.
+    const critJump =
+      jumpReady &&
+      !sprint &&
+      !recovering &&
+      !back &&
+      front === 1 &&
+      Math.abs(delta) < 0.18 &&
+      horizontal >= 2 &&
+      horizontal <= 2.65 &&
+      Math.abs(e.position.y - pos.y) < 0.5 &&
+      now - f.hit >= 280 &&
+      now - f.hit <= 450 &&
+      now >= f.ready &&
+      b.health > 10 &&
+      !impaired(b) &&
+      Math.abs(away) < 0.1 &&
+      (!lateral ||
+        clearAbove(
+          pos.offset(
+            -Math.sin(self.yaw + (side * Math.PI) / 2),
+            0,
+            -Math.cos(self.yaw + (side * Math.PI) / 2),
+          ),
+        ))
+    const jump =
+      runJump || critJump || (forward && front === 2 && grounded && !settling)
+    if (jump) f.jump = now
+    if (runJump) p.chaseJumps++
+    if (critJump) {
+      f.critUntil = p.ticks + 10
+      p.critJumps++
+    }
+    const falling =
+      !grounded &&
+      air(b.blockAt(pos)) &&
+      velocity?.y < 0 &&
+      pos.y < f.lastY &&
+      !sprint &&
+      !self.isInWater &&
+      !self.isInWeb &&
+      !b.vehicle &&
+      !impaired(b)
+    f.lastY = pos.y
+    const waitForFall =
+      f.critUntil >= p.ticks &&
+      !grounded &&
+      !falling &&
+      horizontal < 2.65 &&
+      opening < 0.14
     b.setControlState("back", back)
     p.motion = {
+      jump,
+      sprint,
       forward,
       back,
       side: lateral ? side : 0,
       front: grounded ? front : null,
     }
     b.setControlState("forward", forward)
-    b.setControlState(
-      "sprint",
-      forward && dist > 3 && p.ticks > (f.walkUntil ?? 0) && !recovering,
-    )
-    b.setControlState("jump", forward && front === 2 && !!self.onGround)
+    b.setControlState("sprint", sprint)
+    b.setControlState("jump", jump)
     b.setControlState("left", lateral && side === 1)
     b.setControlState("right", lateral && side === -1)
     if (healing) {
@@ -410,8 +591,10 @@ export function arena(b, clock = () => performance.now()) {
       }
       return
     }
-    p.phase = dist <= 3 ? "melee" : "chase"
-    if (inSight && !settling) {
+    p.phase = pearlAligned ? "pearl" : dist <= 3 ? "melee" : "chase"
+    if (inSight && !settling && !waitForFall && !sprint) {
+      if (falling) p.fallingSwings++
+      f.critUntil = 0
       b.attack(e)
       p.swings++
       f.hit = now
@@ -419,6 +602,7 @@ export function arena(b, clock = () => performance.now()) {
         tick: p.ticks,
         range: p.range,
         yaw: p.yawError,
+        falling,
         grounded,
       })
       if (p.attempts.length > 12) p.attempts.shift()
@@ -427,6 +611,9 @@ export function arena(b, clock = () => performance.now()) {
   b.on("forcedMove", () => {
     if (fight && clock() - fight.start > 5000) {
       b.pilot.corrections++
+      fight.critUntil = 0
+      fight.lastY = undefined
+      fight.targetPos = undefined
       fight.resyncUntil = b.pilot.ticks + 1
       fight.walkUntil = b.pilot.ticks + 8
       if (fight.impact) fight.impact.record.corrected = true
@@ -474,4 +661,69 @@ export function healingSplash(item) {
   if (item?.name !== "splash_potion") return false
   const data = item.componentMap?.get("potion_contents")?.data
   return [24, 25].includes(data?.potionId) && !data.customEffects?.length
+}
+
+function impaired(b) {
+  return ["Blindness", "SlowFalling", "Levitation"].some((name) => {
+    const effect = b.registry?.effectsByName?.[name]
+    return effect && b.entity.effects?.[effect.id]
+  })
+}
+
+function air(block) {
+  return block && ["air", "void_air", "cave_air"].includes(block.name)
+}
+
+function safeFloor(b, v) {
+  const floor = b.blockAt(v.offset(0, -0.1, 0))
+  return (
+    floor?.boundingBox === "block" &&
+    ![
+      "magma_block",
+      "cactus",
+      "campfire",
+      "soul_campfire",
+      "powder_snow",
+    ].includes(floor.name) &&
+    air(b.blockAt(v)) &&
+    air(b.blockAt(v.offset(0, 1, 0)))
+  )
+}
+
+// Estimate a low throw on level ground with drag, gravity and inherited
+// horizontal movement. Reject unknown terrain and narrow landing zones.
+export function pearlPitch(b, pos, yaw, distance, velocity) {
+  const sx = -Math.sin(yaw),
+    sz = -Math.cos(yaw)
+  const vx = velocity?.x ?? 0,
+    vz = velocity?.z ?? 0
+  if (Math.abs(vx * sz - vz * sx) > 0.08) return null
+  const speed = 1.5 + vx * sx + vz * sz
+  if (speed < 1.2) return null
+  const ticks = Math.log(1 - (0.01 * distance) / speed) / Math.log(0.99)
+  const travel = (1 - 0.99 ** ticks) / 0.01
+  const pitch = Math.asin((3 * (ticks - travel) - 1.52) / (1.5 * travel))
+  if (!Number.isFinite(pitch) || Math.abs(pitch) > 0.32) return null
+  for (let t = 0; t < ticks; t += 0.25) {
+    const k = (1 - 0.99 ** t) / 0.01
+    const y = 1.52 + 1.5 * Math.sin(pitch) * k - 3 * (t - k)
+    const d = 1.5 * Math.cos(pitch) * k
+    if (!air(b.blockAt(pos.offset(sx * d + vx * k, y, sz * d + vz * k))))
+      return null
+  }
+  for (let i = -2; i <= 2; i++)
+    for (let j = -1; j <= 1; j++) {
+      if (
+        !safeFloor(
+          b,
+          pos.offset(
+            sx * (distance + i) + sz * j,
+            0,
+            sz * (distance + i) - sx * j,
+          ),
+        )
+      )
+        return null
+    }
+  return pitch
 }
