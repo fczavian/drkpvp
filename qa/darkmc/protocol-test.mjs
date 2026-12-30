@@ -79,6 +79,17 @@ const sent = []
 client.write = (name, p) => {
   if (name === "player_input") sent.push(p.inputs)
 }
+client.emit("entity_velocity", {
+  entityId: 1,
+  velocity: new Vec3(0.002, 0.35, 0.25),
+})
+const angled = step()
+assert.ok(Math.abs(angled.pos.x - 0.002) < 1e-8)
+assert.equal(bot.physics.negligeableVelocity, 0.003)
+bot.entity.velocity.set(0.001, 0, 0.001)
+assert.equal(step().pos.x, 0)
+bot.entity.velocity.set(0, 0, 0)
+console.log("PASS angled knockback and horizontal rest threshold")
 bot.setControlState("back", true)
 bot.setControlState("right", true)
 step()

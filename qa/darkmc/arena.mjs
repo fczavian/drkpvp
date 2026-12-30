@@ -436,12 +436,20 @@ b.entity.position = point(0, 0.84, 0)
 ticks(1)
 assert.equal(b.pilot.fallingSwings, 1)
 assert.equal(b.pilot.swings, 2)
+b.emit("entityHurt", opponent, b.entity)
+ticks(10)
 b.entity.velocity = point(0, 0.4, -0.3)
 b.emit("duelImpulse")
 ticks(1)
 assert.deepEqual(keys, {})
 assert.equal(b.entity.velocity.y, 0.4)
 assert.equal(b.pilot.phase, "knockback")
+ticks(2)
+assert.equal(b.pilot.swings, 2)
+b.entity.position.y -= 0.1
+b.entity.velocity.y = -0.1
+ticks(1)
+assert.equal(b.pilot.fallingSwings, 2)
 b.entity.onGround = true
 b.entity.position = point(0, 0, 0)
 b.entity.velocity = point(0, 0, 0)
@@ -587,3 +595,58 @@ b.emit("death")
 console.log(
   "PASS crossing pursuit, reversal damping and stable closing distance",
 )
+
+opponent.position = point(0, 0, 2.86)
+b.health = 20
+round()
+ticks(120)
+assert.equal(b.pilot.swings, 0)
+opponent.position.z = 2.25
+ticks(1)
+assert.equal(b.pilot.swings, 1)
+b.emit("entityHurt", opponent, b.entity)
+ticks(1)
+assert.ok(keys.back && !keys.forward)
+ticks(2)
+assert.ok(!keys.back)
+assert.equal(b.pilot.spacingTaps, 1)
+b.emit("forcedMove")
+ticks(1)
+b.jumpQueued = true
+b.emit("forcedMove")
+ticks(1)
+assert.equal(b.pilot.phase, "resync")
+assert.equal(b.jumpQueued, false)
+assert.deepEqual(keys, {})
+ticks(2)
+assert.equal(b.pilot.phase, "melee")
+b.emit("death")
+console.log("PASS reach margin, confirmed S-tap and correction burst recovery")
+
+slots[41] = potion(25)
+slots[42] = null
+slots[9] = potion(25)
+opponent.position.z = 7
+round()
+ticks(110)
+await Promise.resolve()
+await Promise.resolve()
+assert.equal(
+  slots.slice(36, 45).filter((x) => x?.name === "splash_potion").length,
+  2,
+)
+opponent.position.z = 2.6
+b.health = 3
+for (let i = 0; i < 12 && !b.pilot.splashes; i++) ticks(1)
+assert.equal(b.pilot.splashes, 1)
+slots[41] = null
+b.emit("duelImpulse")
+ticks(1)
+assert.equal(b.pilot.splashSpent, 1)
+ticks(12)
+assert.equal(b.pilot.splashes, 1)
+ticks(7)
+assert.equal(b.pilot.splashes, 2)
+assert.equal(b.pilot.followupPots, 1)
+b.emit("death")
+console.log("PASS reserve staging, impulse feedback and emergency double pot")

@@ -112,3 +112,25 @@ across the line of sight. Follow sustained crossings and pivot once after
 damage against a stationary target. Keep terrain checks and impulse coasting.
 Start closing beyond 2.58 blocks and release at 2.38, with earlier pursuit
 on opening range. These are controller settings, not video measurements.
+
+### 1.7.6 spacing, motion and healing
+
+The 1.7.5 BUDDY run had 138 forced moves and 23 scoreboard hits from
+39 swings. The vxhb run had 35 forced moves and 27 hits from 33 swings.
+These counts do not establish why any individual swing missed.
+
+* Preserve small components of angled horizontal movement. Clear stale
+  jumps and give consecutive corrections a neutral simulation step.
+* Limit cursor distance to 2.8 blocks (2.65 during correction recovery)
+  and account for opening range. S-tap briefly after confirmed close hits
+  when the retreat lane is clear. Use returning knockback airtime for a
+  second descending attack only after recharge. Falling swings are not
+  proof of critical damage.
+* Adapt the Medal splash-to-apple sequence and handcam spacing to NethPot.
+  Keep occupied offhands intact. Stock a spare splash during separation.
+  Under recent close pressure start splash recovery at nine HP. A faster
+  second splash needs confirmed consumption and HP still at four or less
+  after 700 ms. Record consumption even while coasting.
+
+Local fixtures cover these decisions. Compare scoreboard hits, corrections,
+impacts, spacingTaps, followupPots and neutralTicks in a deployed round.

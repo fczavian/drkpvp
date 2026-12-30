@@ -35,7 +35,16 @@ export function arena(b, clock = () => performance.now()) {
     if (fight) {
       if (b.pilot.ticks >= (fight.coastUntil ?? -4) + 2)
         fight.coastUntil = b.pilot.ticks + 1
-      fight.critUntil = 0
+      // Use real airtime from a return hit for a second falling strike.
+      // Never manufacture a jump, cancel velocity or bypass sword recharge.
+      const last = b.pilot.attempts.at(-1)
+      fight.critUntil =
+        last?.falling &&
+        last.hurtTick &&
+        clock() - fight.hit < 650 &&
+        b.health > 10
+          ? b.pilot.ticks + 7
+          : 0
       b.pilot.impulses++
     }
   })
@@ -90,6 +99,9 @@ export function arena(b, clock = () => performance.now()) {
       pearls: 0,
       pearlsSpent: 0,
       impulses: 0,
+      spacingTaps: 0,
+      followupPots: 0,
+      neutralTicks: 0,
       chaseJumps: 0,
       critJumps: 0,
       fallingSwings: 0,
@@ -259,14 +271,6 @@ export function arena(b, clock = () => performance.now()) {
       record.rise = Math.max(record.rise, +(pos.y - start.y).toFixed(3))
       if (record.ticks >= 5) f.impact = null
     }
-    const coasting = p.ticks <= (f.coastUntil ?? -1)
-    if (coasting) {
-      b.clearControlStates()
-      b.jumpQueued = false
-      p.motion = null
-      p.phase = "knockback"
-      return
-    }
     // A number-key swap is one transaction and leaves the cursor empty.
     // A spare regular potion can move into the vacated inventory slot.
     // Never drop items or displace equipped gear, weapons, food or totems.
@@ -279,14 +283,37 @@ export function arena(b, clock = () => performance.now()) {
     if (f.thrown) {
       if (!healingSplash(slots[f.thrown.slot])) {
         p.splashSpent++
+        f.spentAt = f.splash
         f.thrown = null
       } else if (now - f.splash > 1000) {
         p.splashUnconfirmed = true
         f.thrown = null
       }
     }
+    // Account for item and HP updates even during knockback. Never carry
+    // a queued jump or an old strafe through a burst of server corrections.
+    const coasting = p.ticks <= (f.coastUntil ?? -1)
+    const resync = p.ticks <= (f.neutralUntil ?? -1)
+    if (coasting || resync) {
+      b.clearControlStates()
+      b.jumpQueued = false
+      p.motion = null
+      p.neutralTicks++
+      p.phase = coasting ? "knockback" : "resync"
+      return
+    }
+    // Stage a second heal in a free slot during separation, never in a trade.
+    const stock =
+      pot >= 0 &&
+      dist >= 6 &&
+      now - f.lastDamage >= 1000 &&
+      b.health > 10 &&
+      self.onGround &&
+      !f.throwing &&
+      !f.thrown &&
+      slots.filter(healingSplash).length === 1
     if (
-      pot < 0 &&
+      (pot < 0 || stock) &&
       !f.using &&
       !f.pending &&
       now >= f.refill &&
@@ -294,7 +321,7 @@ export function arena(b, clock = () => performance.now()) {
       now - f.splash > 350
     ) {
       let dest = slots.findIndex((x) => !x || x.name === "glass_bottle")
-      if (dest < 0)
+      if (dest < 0 && !stock)
         dest = slots.findLastIndex(
           (x, i) => x?.name === "potion" && i !== b.quickBarSlot,
         )
@@ -334,14 +361,22 @@ export function arena(b, clock = () => performance.now()) {
     // switch loses all eating progress and delays both forms of healing.
     const critical = b.health <= 4
     const pressured = dist < 3.5 && now - f.lastDamage < 1000
-    const needsPot = b.health <= (pressured ? 8 : 7)
+    const needsPot = b.health <= (pressured ? 9 : 7)
+    // Double pot only after confirmed expenditure and a full feedback
+    // window. A successful first heal cancels the follow-up.
+    const followup =
+      critical &&
+      f.spentAt === f.splash &&
+      now - f.splash >= 700 &&
+      now - f.splash < 1050 &&
+      !f.secondPot
     const emergency =
       needsPot &&
       pot >= 0 &&
       !f.pending &&
       !f.thrown &&
       now >= f.retrySplash &&
-      now - f.splash >= (critical ? 1050 : 1800) &&
+      (followup || now - f.splash >= (critical ? 1050 : 1800)) &&
       (critical || now - f.appleDone >= 800)
     if (
       emergency &&
@@ -460,14 +495,17 @@ export function arena(b, clock = () => performance.now()) {
     const settling = p.ticks <= (f.resyncUntil ?? -1)
     const opening = Math.max(0, dist - (f.lastRange ?? dist))
     f.lastRange = dist
+    // Allow for opening distance over the next two ticks. Never expand
+    // the existing cursor limit, especially after a corrected position.
+    const reach = p.ticks <= (f.walkUntil ?? 0) ? 2.65 : 2.8
     const inSight =
       !healing &&
       now >= f.ready &&
       now - f.hit >= 640 &&
       now - f.hurt >= 500 &&
-      dist + Math.min(0.25, opening) <= 2.9 &&
+      dist + Math.min(0.35, opening * 2) <= reach &&
       Math.abs(delta) < 0.2 &&
-      b.entityAtCursor(2.9) === e
+      b.entityAtCursor(reach) === e
     if (inSight && settling) p.pausedAttacks++
     const pearlAligned =
       arc !== null &&
@@ -526,7 +564,15 @@ export function arena(b, clock = () => performance.now()) {
     const away =
       velocity && dist > 0 ? -(velocity.x * dx + velocity.z * dz) / dist : 0
     p.awaySpeed = +away.toFixed(3)
-    const retreat = healing || (dist < 1.95 && away < 0.1)
+    // S-tap on confirmed contact only, then release before the next jump.
+    const tap =
+      !healing &&
+      !settling &&
+      !recovering &&
+      dist < 2.42 &&
+      opening < 0.06 &&
+      p.ticks <= (f.tapUntil ?? -1)
+    const retreat = healing || tap || (dist < 1.95 && away < 0.1)
     // Avoid reversing direction against an incoming impulse at close range.
     const displaced = away > 0.1 && dist <= 2.58
     const back =
@@ -599,7 +645,11 @@ export function arena(b, clock = () => performance.now()) {
       lateral = false
     // Keep a single retreat direction during use. Prefer backing away
     // unless the floor behind us is unsafe, then take the clear side.
-    if (f.using && back) lateral = false
+    if (tap && back && f.tapCounted !== f.tapUntil) {
+      f.tapCounted = f.tapUntil
+      p.spacingTaps++
+    }
+    if ((f.using || tap) && back) lateral = false
     // Stop pressing movement into a collision while eating.
     if (f.using && self.isCollidedHorizontally) lateral = false
     const sprint =
@@ -613,6 +663,7 @@ export function arena(b, clock = () => performance.now()) {
       air(b.blockAt(pos)) &&
       !healing &&
       !settling &&
+      (self.velocity?.y ?? 0) <= 0 &&
       now - f.jump >= 700 &&
       !self.isInWater &&
       !self.isInLava &&
@@ -686,6 +737,7 @@ export function arena(b, clock = () => performance.now()) {
       f.critUntil >= p.ticks &&
       !grounded &&
       !falling &&
+      b.health > 10 &&
       horizontal < 2.65 &&
       opening < 0.14
     b.setControlState("back", back)
@@ -729,6 +781,8 @@ export function arena(b, clock = () => performance.now()) {
         b.setQuickBarSlot(pot)
         b.activateItem()
         f.throwing = null
+        f.secondPot = followup
+        if (followup) p.followupPots++
         f.splash = now
         p.heals++
         p.splashes++
@@ -759,6 +813,13 @@ export function arena(b, clock = () => performance.now()) {
       fight.lastY = undefined
       fight.targetPos = undefined
       fight.closing = false
+      fight.lastRange = undefined
+      fight.tapUntil = -1
+      b.jumpQueued = false
+      const tick = b.pilot.ticks
+      if (tick - (fight.lastCorrection ?? -Infinity) <= 3)
+        fight.neutralUntil = tick + 1
+      fight.lastCorrection = tick
       fight.resyncUntil = b.pilot.ticks + 1
       fight.walkUntil = b.pilot.ticks + 8
       if (fight.impact) fight.impact.record.corrected = true
@@ -782,7 +843,10 @@ export function arena(b, clock = () => performance.now()) {
     if (source !== b.entity) return
     p.hurtEvents++
     const last = p.attempts.at(-1)
-    if (last && fight.hurt - fight.hit < 500) last.hurtTick = p.ticks
+    if (last && !last.hurtTick && fight.hurt - fight.hit < 500) {
+      last.hurtTick = p.ticks
+      if (p.ticks - last.tick <= 4) fight.tapUntil = p.ticks + 2
+    }
   })
   b.on("messagestr", message)
   b.on("duelInput", () => {

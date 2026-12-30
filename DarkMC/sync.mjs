@@ -112,9 +112,20 @@ export function syncPhysics(bot) {
         sprint: !slowing && c.sprint,
       }
     }
+    // Modern player motion uses the horizontal vector for the resting
+    // threshold. Per-axis clipping loses the small component of angled KB.
+    const threshold = physics.negligeableVelocity
+    const vectorMotion = !state.isInWater && !state.isInLava && !bot.vehicle
+    if (vectorMotion) {
+      if (Math.hypot(state.vel.x, state.vel.z) < threshold)
+        state.vel.x = state.vel.z = 0
+      if (Math.abs(state.vel.y) < threshold) state.vel.y = 0
+      physics.negligeableVelocity = 0
+    }
     try {
       return simulate(state, world)
     } finally {
+      physics.negligeableVelocity = threshold
       state.control = c
     }
   }
