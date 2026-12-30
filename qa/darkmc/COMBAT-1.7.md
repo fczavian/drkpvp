@@ -188,3 +188,25 @@ every 10 ticks. Server rules and plugins can change these outcomes.
 
 Offline tests cover controlled inputs. Live packet timing and alert rates need
 a deployed round. The earlier snapshots did not record food or absorption.
+
+### 1.7.9 descending follow-ups and evasive steps
+
+In the opite 1.7.8 trace, attempts 207, 224, 238 and 254 all received
+damage feedback during a sequence of descending attacks. The old trace
+cannot establish which attacks did critical damage.
+
+After a confirmed falling hit, allow a safe landing to start another jump
+250–550 ms into recharge. Retain cooldown, cursor, reach, headroom, health
+and correction checks. Track chainJumps separately from critEffects.
+Pair the target's critical animation with attributed damage for the same
+attempt. bestCritChain counts adjacent paired strikes within 20 ticks of
+each other. Servers can suppress animations.
+
+Look for repeated upward movement or descent near the predicted attack
+time or after an incoming critical animation. Stop pursuit briefly and
+back off diagonally if terrain allows. A landing, correction, healing or
+loss of tracking cancels the maneuver. dodges counts movement attempts,
+not guaranteed misses. A height change alone cannot establish intent.
+
+Offline tests use simulated events and real Mineflayer physics. Verify
+critEffects, incomingCritEffects, chainJumps and dodges in deployed duels.

@@ -109,6 +109,11 @@ export function arena(b, clock = () => performance.now()) {
       neutralTicks: 0,
       chaseJumps: 0,
       critJumps: 0,
+      chainJumps: 0,
+      critEffects: 0,
+      bestCritChain: 0,
+      incomingCritEffects: 0,
+      dodges: 0,
       fallingSwings: 0,
       heals: 0,
       recoveries: 0,
@@ -330,6 +335,8 @@ export function arena(b, clock = () => performance.now()) {
     const coasting = p.ticks <= (f.coastUntil ?? -1)
     const resync = p.ticks <= (f.neutralUntil ?? -1)
     if (coasting || resync) {
+      f.rises = 0
+      f.dodgeUntil = -1
       b.clearControlStates()
       b.jumpQueued = false
       p.motion = null
@@ -536,10 +543,50 @@ export function arena(b, clock = () => performance.now()) {
     const exposed =
       (draining || vitals.weak || now - f.lastDamage < 650) &&
       effective <= (vitals.resistant ? 10 : 13)
-    const defend =
-      !healing && dist < 3 && !kite && (rush || anticipate || exposed)
     const unstable = p.ticks <= (f.unstableUntil ?? -1)
-    p.strategy = defend ? "space" : kite ? "pursue" : "balanced"
+    // React before descent. Ignore steps, single packet spikes and our
+    // own launch of the target immediately after a hit.
+    const dy = f.targetPos ? e.position.y - f.targetPos.y : 0
+    const height = e.position.y - pos.y
+    const track =
+      f.targetPos &&
+      horizontalSpeed < 0.65 &&
+      Math.abs(dy) < 0.65 &&
+      self.onGround &&
+      !unstable &&
+      !healing &&
+      !kite &&
+      dist < 3.6 &&
+      now - f.hurt >= 300
+    if (!track || height < 0.15) {
+      f.rises = 0
+      f.dodgeUntil = -1
+    } else if (dy > 0.055) f.rises = (f.rises ?? 0) + 1
+    const repeated = p.ticks - (f.incomingCrit ?? -Infinity) <= 24
+    const threat =
+      (f.rises >= 2 && height >= 0.58 && dy > 0) ||
+      (dy < -0.04 && height > 0.32 && (anticipate || repeated))
+    if (
+      track &&
+      threat &&
+      p.ticks - f.lastStrike >= 6 &&
+      p.ticks > (f.dodgeReady ?? 0)
+    ) {
+      f.dodgeUntil = p.ticks + 5
+      f.dodgeReady = p.ticks + 9
+      f.dodgeSide = Math.abs(f.cross) > 0.04 ? -Math.sign(f.cross) : -f.side
+    }
+    const evade = !!track && p.ticks <= f.dodgeUntil
+    const defend =
+      evade ||
+      (!healing && dist < 3 && !kite && (rush || anticipate || exposed))
+    p.strategy = evade
+      ? "dodge"
+      : defend
+        ? "space"
+        : kite
+          ? "pursue"
+          : "balanced"
     if (defend) p.defensiveTicks++
     f.targetPos = e.position.clone()
     const yaw = Math.atan2(-aimX, -aimZ)
@@ -670,7 +717,7 @@ export function arena(b, clock = () => performance.now()) {
       opening < 0.06 &&
       p.ticks <= (f.tapUntil ?? -1)
     const retreat =
-      healing || tap || (dist < (defend ? 2.35 : 1.95) && away < 0.1)
+      healing || evade || tap || (dist < (defend ? 2.35 : 1.95) && away < 0.1)
     // Avoid reversing direction against an incoming impulse at close range.
     const displaced = away > 0.1 && dist <= 2.58
     const back =
@@ -703,14 +750,14 @@ export function arena(b, clock = () => performance.now()) {
         }
       }
     }
-    let side = f.side
+    let side = evade ? f.dodgeSide : f.side
     let lateral = false
     if (
       grounded &&
       aligned &&
       !displaced &&
       !(unstable && front && !recovering && !healing) &&
-      (healing || !front || recovering || (dist <= 3 && front === 1))
+      (evade || healing || !front || recovering || (dist <= 3 && front === 1))
     ) {
       const clear = (dir) => terrain(self.yaw + (dir * Math.PI) / 2) === 1
       lateral = clear(side)
@@ -738,6 +785,7 @@ export function arena(b, clock = () => performance.now()) {
       p.ticks - (f.impulseTick ?? -Infinity) <= 3
     if (drift && closeGap) p.impulseHolds++
     const forward =
+      !evade &&
       !drift &&
       !healing &&
       !back &&
@@ -757,7 +805,11 @@ export function arena(b, clock = () => performance.now()) {
       f.tapCounted = f.tapUntil
       p.spacingTaps++
     }
-    if ((f.using || tap) && back) lateral = false
+    if ((f.using || (tap && !evade)) && back) lateral = false
+    if (evade && (back || lateral) && f.dodgeCounted !== f.dodgeUntil) {
+      p.dodges++
+      f.dodgeCounted = f.dodgeUntil
+    }
     // Stop pressing movement into a collision while eating.
     if (f.using && self.isCollidedHorizontally) lateral = false
     const sprint =
@@ -772,13 +824,22 @@ export function arena(b, clock = () => performance.now()) {
       [2, 3].every(
         (y) => b.blockAt(point.offset(0, y, 0))?.boundingBox === "empty",
       )
+    // Once a descending strike lands, re-launch on the first safe
+    // landing during recharge. Never delay a ready grounded attack.
+    const chain =
+      previous?.falling &&
+      previous.hurtTick &&
+      previous.tick > (f.lastCorrection ?? -1) &&
+      now - f.hit <= 550 &&
+      opening < 0.09 &&
+      !kite
     const jumpReady =
       grounded &&
       air(b.blockAt(pos)) &&
       !healing &&
       !settling &&
       (self.velocity?.y ?? 0) <= 0 &&
-      now - f.jump >= 700 &&
+      now - f.jump >= (chain ? 600 : 700) &&
       !unstable &&
       !defend &&
       !self.isInWater &&
@@ -813,11 +874,11 @@ export function arena(b, clock = () => performance.now()) {
       !back &&
       front === 1 &&
       Math.abs(delta) < 0.18 &&
-      horizontal >= 2 &&
-      horizontal <= 2.65 &&
+      horizontal >= (chain ? 1.95 : 2) &&
+      horizontal <= (chain ? 2.75 : 2.65) &&
       Math.abs(e.position.y - pos.y) < 0.5 &&
-      now - f.hit >= 280 &&
-      now - f.hit <= 450 &&
+      now - f.hit >= (chain ? 250 : 280) &&
+      now - f.hit <= (chain ? 550 : 450) &&
       now >= f.ready &&
       b.health > 10 &&
       !impaired(b) &&
@@ -831,12 +892,15 @@ export function arena(b, clock = () => performance.now()) {
           ),
         ))
     const jump =
-      runJump || critJump || (forward && front === 2 && grounded && !settling)
+      runJump ||
+      critJump ||
+      (forward && front === 2 && grounded && !settling && !evade)
     if (jump) f.jump = now
     if (runJump) p.chaseJumps++
     if (critJump) {
       f.critUntil = p.ticks + 10
       p.critJumps++
+      if (chain) p.chainJumps++
     }
     const falling =
       !grounded &&
@@ -951,6 +1015,31 @@ export function arena(b, clock = () => performance.now()) {
       // it on each forcedMove used to suppress every stuck check.
     }
   })
+  // Pair the victim animation and attributed damage in either order.
+  // A descending swing alone is not evidence of a critical hit.
+  function countCrit(p, last) {
+    if (!last?.hurtTick || !last.effectTick || last.crit) return
+    last.crit = true
+    p.critEffects++
+    const prior = p.attempts.at(-2)
+    last.chain =
+      prior?.crit && last.tick - prior.tick <= 20 ? prior.chain + 1 : 1
+    p.bestCritChain = Math.max(p.bestCritChain, last.chain)
+  }
+  b.on("entityCriticalEffect", (target) => {
+    if (!fight?.uuid || !target) return
+    const p = b.pilot
+    if (target === b.entity) {
+      fight.incomingCrit = p.ticks
+      p.incomingCritEffects++
+    } else if (target.uuid === fight.uuid) {
+      const last = p.attempts.at(-1)
+      if (last && p.ticks - last.tick <= 9) {
+        last.effectTick = p.ticks
+        countCrit(p, last)
+      }
+    }
+  })
   b.on("entityHurt", (target, source) => {
     if (!fight || !target || !fight.uuid) return
     const p = b.pilot
@@ -982,6 +1071,7 @@ export function arena(b, clock = () => performance.now()) {
     const last = p.attempts.at(-1)
     if (last && !last.hurtTick && fight.hurt - fight.hit < 500) {
       last.hurtTick = p.ticks
+      countCrit(p, last)
       if (p.ticks - last.tick <= 4) fight.tapUntil = p.ticks + 2
     }
   })

@@ -805,3 +805,41 @@ b.emit("death")
 console.log(
   "PASS saturation timeout, hand release, hunger, blindness, absorption depletion, fire resistance, wither and emergency override",
 )
+
+b.health = 20
+b.entity.effects = {}
+b.entity.metadata = {}
+opponent.position = point(0, 0, 2.75)
+round()
+ticks(110)
+opponent.position.y = 0.4
+ticks(1)
+assert.equal(b.pilot.dodges, 0)
+opponent.position.y = 0.75
+ticks(1)
+assert.equal(b.pilot.strategy, "dodge")
+assert.ok(keys.back && (keys.left || keys.right) && !keys.forward && !keys.jump)
+ticks(2)
+assert.equal(b.pilot.dodges, 1)
+opponent.position.y = 0
+ticks(1)
+assert.notEqual(b.pilot.strategy, "dodge")
+ticks(10)
+b.emit("entityCriticalEffect", b.entity)
+opponent.position.y = 1
+ticks(1)
+assert.equal(b.pilot.dodges, 1)
+b.blockAt = (q) =>
+  q.z < -0.8 ? { boundingBox: "empty", name: "air" } : openFloor(q)
+opponent.position.y = 0.8
+ticks(1)
+assert.equal(b.pilot.dodges, 2)
+assert.ok(!keys.back && (keys.left || keys.right))
+b.emit("forcedMove")
+ticks(1)
+assert.notEqual(b.pilot.strategy, "dodge")
+b.blockAt = openFloor
+b.emit("death")
+console.log(
+  "PASS airborne threat, landing reset, incoming crit, ledge-safe sidestep and correction",
+)
